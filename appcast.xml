@@ -1,0 +1,48 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>FoldShelf</title>
+        <item>
+            <title>1.0.0</title>
+            <pubDate>Mon, 28 Dec 2026 20:06:26 +0000</pubDate>
+            <sparkle:version>1.0.0</sparkle:version>
+            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<p>First public release of <strong>FoldShelf</strong> (built on OpenShelf v1.11.0, MIT), with<br>
+independent bundle identity (<code class="notranslate">dev.jqbuilds.FoldShelf</code>), a custom faceted<br>
+geometric emblem, chronological screenshot staging, quick capture, multi-shelf<br>
+organization, and GitHub Sparkle in-app updates.</p>
+<h3>Highlights</h3>
+<ul>
+<li><strong>Chronological screenshot ordering (oldest capture first).</strong> Resolves<br>
+credible capture timestamps (EXIF <code class="notranslate">DateTimeOriginal</code> / <code class="notranslate">Digitized</code> with<br>
+subseconds &amp; timezone, PNG/TIFF creation time, APFS creation date, and EN/ZH<br>
+macOS screenshot filenames) with persisted monotonic sequence numbers and<br>
+natural stem-first tie-breaks. Grid, list, collapsed stack preview, selection,<br>
+and outbound <code class="notranslate">NSDraggingItem</code> / pasteboard order stay strictly consistent.</li>
+<li><strong>Fast screenshot arrivals &amp; latest-image clipboard.</strong> Validated completed<br>
+screenshots arrive in ~100 ms with off-main-actor validation, optional<br>
+automatic copy of only the latest screenshot image (never overwriting newer<br>
+captures with late older ones), and default upper-right display anchoring<br>
+with larger collapsed previews.</li>
+<li><strong>Safe ordered export (originals untouched).</strong> Export zero-padded numbered<br>
+copies (<code class="notranslate">01_…</code>) to a temporary staging shelf or chosen folder for external<br>
+uploaders that sort alphabetically or reorder concurrent uploads.</li>
+<li><strong>Quick capture triggers.</strong> Optional shake-while-dragging shelf trigger with<br>
+configurable sensitivity and app exclusions, direct drag-and-drop onto the<br>
+menu-bar icon (hold <code class="notranslate">Option</code> to toggle recent/new shelf), plus an optional<br>
+global New Shelf shortcut — all preserving existing <code class="notranslate">Convert</code>, <code class="notranslate">Tools</code>, and<br>
+<code class="notranslate">Actions</code> wheels.</li>
+<li><strong>Multi-shelf organization &amp; bilingual UI.</strong> Custom shelf titles, subtle<br>
+color tags, pinned shelves, recently closed shelf history &amp; reopen, in-shelf<br>
+drag-to-reorder &amp; <code class="notranslate">⌥↑/⌥↓</code> keyboard reordering, favorite Copy/Move destination<br>
+folders, and live Simplified Chinese / English switching.</li>
+<li><strong>In-app updates via Sparkle.</strong> Signed with FoldShelf's dedicated EdDSA key<br>
+and backed by GitHub Releases + the <code class="notranslate">appcast</code> branch feed.</li>
+</ul>
+<hr>
+<h3>Upstream OpenShelf History (MIT)</h3>]]></description>
+            <enclosure url="https://github.com/JQBuilds/FoldShelf/releases/download/v1.0.0/FoldShelf-1.0.0.zip" length="8786623" type="application/octet-stream" sparkle:edSignature="hdl1CzUPIK/MOKC39AZXVGsOLSbKB1rRREPovd/EgbnxnQLRrynqDU6bG4RvpFbI3f7EWm2zJqbb14aRM7N0Bg=="/>
+        </item>
+    </channel>
+</rss>
