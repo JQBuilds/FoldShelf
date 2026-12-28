@@ -10,6 +10,7 @@ final class Preferences {
     private enum Key {
         static let removeAfterDragOut = "removeAfterDragOut"
         static let restoresShelves = "restoresShelves"
+        static let copiesLatestScreenshot = "copiesLatestScreenshot"
         static let hidesDockedShelves = "hidesDockedShelves"
         static let addsConversionResultsToShelf = "addsConversionResultsToShelf"
         static let openWheelShortcut = "openWheelShortcut"
@@ -41,6 +42,11 @@ final class Preferences {
     /// Remove files from a shelf once they have been dragged out of it.
     var removeAfterDragOut: Bool {
         didSet { defaults.set(removeAfterDragOut, forKey: Key.removeAfterDragOut) }
+    }
+
+    /// Copy only the newest completed system screenshot, not ordinary files.
+    var copiesLatestScreenshot: Bool {
+        didSet { defaults.set(copiesLatestScreenshot, forKey: Key.copiesLatestScreenshot) }
     }
 
     /// Reopen the shelves that were open when OpenShelf last quit.
@@ -129,6 +135,7 @@ final class Preferences {
         }
         self.triggers = triggers
         removeAfterDragOut = defaults.bool(forKey: Key.removeAfterDragOut)
+        copiesLatestScreenshot = defaults.object(forKey: Key.copiesLatestScreenshot) as? Bool ?? true
         restoresShelves = defaults.object(forKey: Key.restoresShelves) as? Bool ?? true
         hidesDockedShelves = defaults.object(forKey: Key.hidesDockedShelves) as? Bool ?? true
         addsConversionResultsToShelf = defaults.object(forKey: Key.addsConversionResultsToShelf) as? Bool ?? true

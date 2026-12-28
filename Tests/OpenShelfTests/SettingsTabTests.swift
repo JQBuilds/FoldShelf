@@ -47,7 +47,11 @@ struct SettingsTabTests {
     @Test func panesHaveAHeightToFit() {
         for tab in [SettingsTab.wheels, .shelves, .output, .extraFormats, .about] {
             let height = NSHostingView(rootView: tab.pane().fixedSize(horizontal: false, vertical: true)).fittingSize.height
-            #expect(height > 80 && height < 700, "\(tab): \(height)")
+            // Shelves contains a growing watched-folder list and a screenshot
+            // clipboard preference. Its window clamps to the visible screen
+            // and scrolls if necessary (covered by SettingsLayoutTests).
+            let limit: CGFloat = tab == .shelves ? 850 : 700
+            #expect(height > 80 && height < limit, "\(tab): \(height)")
         }
     }
 }

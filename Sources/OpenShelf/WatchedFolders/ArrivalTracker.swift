@@ -63,6 +63,7 @@ struct ArrivalTracker {
     }
 
     static let settleInterval: TimeInterval = 1
+    static let screenshotSettleInterval: TimeInterval = 0.10
     static let emptySettleInterval: TimeInterval = 5
 
     /// Files already accounted for, by name. (Updated with `updateValue`,
@@ -83,7 +84,7 @@ struct ArrivalTracker {
 
     /// Takes a fresh listing and returns the names of new files that have
     /// finished arriving since the last one, sorted.
-    mutating func observe(_ entries: [Entry], now: Date) -> [String] {
+    mutating func observe(_ entries: [Entry], now: Date, fastReady: (Entry) -> Bool = { _ in false }) -> [String] {
         let eligible = entries.filter(Self.isEligible)
         let present = Set(eligible.map(\.name))
         // Taken before forgetting names that went away, which renamed files' old names did.
@@ -106,7 +107,8 @@ struct ArrivalTracker {
                 continue
             }
             guard let candidate = pending[entry.name],
-                  candidate.size == entry.size, candidate.isBusy == entry.isBusy, candidate.fileNumber == entry.fileNumber
+                  candidate.size == entry.size, candidate.isBusy == entry.isBusy, candidate.fileNumber == entry.fileNumber,
+                  candidate.modificationDate == entry.modificationDate
             else {
                 // Just appeared, or changed since the last listing: start waiting again,
                 // while preserving the earliest firstSeenAt and credible creationDate.
@@ -125,7 +127,10 @@ struct ArrivalTracker {
                 continue
             }
             let wait = entry.size > 0 ? Self.settleInterval : Self.emptySettleInterval
-            guard !entry.isBusy, now.timeIntervalSince(candidate.unchangedSince) >= wait else { continue }
+            let elapsed = now.timeIntervalSince(candidate.unchangedSince)
+            guard !entry.isBusy else { continue }
+            let fast = entry.size > 0 && elapsed >= Self.screenshotSettleInterval && elapsed < wait && fastReady(entry)
+            guard fast || elapsed >= wait else { continue }
             pending[entry.name] = nil
             known.updateValue(entry.fileNumber, forKey: entry.name)
             ready.append(ReadyItem(

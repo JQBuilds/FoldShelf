@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var transientShakeCleanupTask: Task<Void, Never>?
     private var hasShownMoreFormatsHint = false
     private var emptyShortcutPresses = RepeatedEmptyPress()
+    private let screenshotClipboard = ScreenshotClipboard()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Keeps the app out of the Dock when launched without the bundle's LSUIElement (e.g. `swift run`).
@@ -29,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         WatchedFolders.shared.onArrival = { [weak self] urls, folder in
             guard let self else { return }
+            if folder.isScreenshots && Preferences.shared.copiesLatestScreenshot {
+                self.screenshotClipboard.copyLatest(from: urls)
+            }
             let shelf = self.shelves.addArrivals(urls, fromWatchedFolder: folder.id, folderName: folder.name)
             folder.action.run(on: urls, sourceShelfID: shelf.id)
         }

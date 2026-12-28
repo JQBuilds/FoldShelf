@@ -22,15 +22,20 @@ final class FolderMonitor {
     /// The folder was deleted, moved away or its disk ejected; watching stopped.
     var onUnavailable: (() -> Void)?
 
+    private let isScreenshots: Bool
     private var source: (any DispatchSourceFileSystemObject)?
     private var tracker: ArrivalTracker?
     private var scanTask: Task<Void, Never>?
     /// The folder changed while a listing was under way.
     private var needsRescan = false
 
-    init(url: URL) {
+    init(url: URL, isScreenshots: Bool = false) {
         self.url = url
+        self.isScreenshots = isScreenshots
     }
+
+    private var coalesceDelay: Duration { isScreenshots ? .milliseconds(30) : Self.coalesceDelay }
+    private var pendingPollInterval: Duration { isScreenshots ? .milliseconds(100) : Self.pollInterval }
 
     /// Starts watching; false when the folder can't be opened.
     func start() -> Bool {
@@ -75,7 +80,7 @@ final class FolderMonitor {
             return
         }
         if scanTask == nil {
-            scheduleScan(after: Self.coalesceDelay)
+            scheduleScan(after: coalesceDelay)
         } else {
             needsRescan = true
         }
@@ -105,10 +110,12 @@ final class FolderMonitor {
         }
         guard var tracker else {
             tracker = ArrivalTracker(existing: entries)
-            if needsRescan { scheduleScan(after: Self.coalesceDelay) }
+            if needsRescan { scheduleScan(after: coalesceDelay) }
             return
         }
-        let ready = tracker.observe(entries, now: .now)
+        let ready = tracker.observe(entries, now: .now) { entry in
+            isScreenshots && ScreenshotClipboard.isCompleteScreenshot(at: url.appendingPathComponent(entry.name))
+        }
         self.tracker = tracker
         if !ready.isEmpty {
             let readyURLs = ready.map { url.appendingPathComponent($0) }
@@ -116,9 +123,9 @@ final class FolderMonitor {
             onArrival?(ordered)
         }
         if needsRescan {
-            scheduleScan(after: Self.coalesceDelay)
+            scheduleScan(after: coalesceDelay)
         } else if tracker.hasPending {
-            scheduleScan(after: Self.pollInterval)
+            scheduleScan(after: pendingPollInterval)
         }
     }
 

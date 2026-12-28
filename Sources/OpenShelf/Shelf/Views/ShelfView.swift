@@ -100,7 +100,7 @@ private struct ShelfHeader: View {
                         .foregroundStyle(shelf.colorTag.tintColor ?? Color.secondary)
                 }
                 Text(headerTitle)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.primary.opacity(0.82))
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -203,8 +203,8 @@ private struct ShelfOptionsButton: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 10, weight: .semibold))
-                .frame(width: 20, height: 20)
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 24, height: 24)
                 .background(Circle().fill(.primary.opacity(isHovered ? 0.10 : 0)))
                 .foregroundStyle(.secondary)
         }
@@ -333,8 +333,8 @@ private struct HeaderButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 10, weight: .semibold))
-                .frame(width: 20, height: 20)
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 24, height: 24)
                 .background(Circle().fill(.primary.opacity(isHovered ? 0.10 : 0)))
         }
         .buttonStyle(.plain)
@@ -374,7 +374,7 @@ private struct CollapsedShelfView: View {
             badgeColor: shelf.colorTag.tintColor ?? Color.accentColor,
             isSpread: isHovered
         )
-        .frame(width: 104, height: 104)
+        .frame(width: ShelfLayout.collapsedPreviewSide, height: ShelfLayout.collapsedPreviewSide)
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.15)) { isHovered = hovering }
         }
@@ -412,7 +412,7 @@ private struct StackPreview: View {
                 let depth = CGFloat(index)
                 let spread: CGFloat = isSpread ? 1.8 : 1
                 Thumbnail(item: item)
-                    .frame(width: 78, height: 78)
+                    .frame(width: ShelfLayout.collapsedThumbnailSide, height: ShelfLayout.collapsedThumbnailSide)
                     .rotationEffect(.degrees(Double(depth * spread) * -6.5))
                     .offset(x: depth * spread * -5, y: depth * spread * -3)
                     .shadow(color: .black.opacity(0.18), radius: 3, y: 1.5)
@@ -422,10 +422,10 @@ private struct StackPreview: View {
         .overlay(alignment: .bottomTrailing) {
             if totalCount > 1 {
                 Text("\(totalCount)")
-                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6.5)
-                    .frame(minWidth: 20, minHeight: 20)
+                    .frame(minWidth: 24, minHeight: 24)
                     .background(Capsule().fill(badgeColor))
                     .shadow(color: .black.opacity(0.16), radius: 2, y: 1)
                     .offset(x: 6, y: 4)
@@ -690,7 +690,7 @@ private struct Thumbnail: View {
             .interpolation(.high)
             .scaledToFit()
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .onAppear { item.loadThumbnail(side: 128, scale: displayScale) }
+            .onAppear { item.loadThumbnail(side: 160, scale: displayScale) }
     }
 }
 

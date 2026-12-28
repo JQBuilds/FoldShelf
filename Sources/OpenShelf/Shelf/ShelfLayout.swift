@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Window sizes for each shelf state.
 enum ShelfLayout {
-    static let headerHeight: CGFloat = 34
+    static let headerHeight: CGFloat = 38
     /// Compact sort & quick-action sub-bar shown only when expanded and non-empty.
     static let sortBarHeight: CGFloat = 26
     static let cornerRadius: CGFloat = 18
@@ -14,7 +14,9 @@ enum ShelfLayout {
     static let maxHeight: CGFloat = 480
 
     static let emptySize = CGSize(width: 196, height: 138)
-    static let collapsedSize = CGSize(width: 150, height: 166)
+    static let collapsedSize = CGSize(width: 210, height: 224)
+    static let collapsedPreviewSide: CGFloat = 150
+    static let collapsedThumbnailSide: CGFloat = 122
 
     static var expandedWidth: CGFloat {
         CGFloat(gridColumns) * tileSize.width + CGFloat(gridColumns - 1) * tileSpacing + contentPadding * 2

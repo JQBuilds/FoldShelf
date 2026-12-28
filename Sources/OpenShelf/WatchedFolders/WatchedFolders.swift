@@ -117,7 +117,7 @@ final class WatchedFolders {
             unavailable.insert(id)
             return
         }
-        let monitor = FolderMonitor(url: url)
+        let monitor = FolderMonitor(url: url, isScreenshots: folder.isScreenshots)
         monitor.onArrival = { [weak self] urls in
             self?.deliver(urls, from: id)
         }

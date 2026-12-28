@@ -183,6 +183,7 @@ struct ShelvesSettingsPane: View {
         Form {
             Section {
                 Toggle(L10n.tr("Remove files from a shelf after dragging them out", "文件拖出暂存栏后自动移除"), isOn: $preferences.removeAfterDragOut)
+                Toggle(L10n.tr("Copy latest screenshot to clipboard", "截图后自动复制最新一张到剪贴板"), isOn: $preferences.copiesLatestScreenshot)
                 Toggle(L10n.tr("Restore shelves when OpenShelf opens", "启动时恢复上次打开的暂存栏"), isOn: $preferences.restoresShelves)
                 Toggle(L10n.tr("Hide docked shelves to the screen edge", "停靠边缘的暂存栏自动收起为标签"), isOn: $preferences.hidesDockedShelves)
                 Toggle(L10n.tr("Add conversion and tool results back to the shelf", "将 Convert / Tools 处理结果自动加回原暂存栏"), isOn: $preferences.addsConversionResultsToShelf)
