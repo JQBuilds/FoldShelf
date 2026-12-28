@@ -16,6 +16,7 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
 
     private let docking = EdgeDocking()
     private var isApplyingFrame = false
+    private var screenshotTopRight: Bool
     private var settleTask: Task<Void, Never>?
     private var isClosing = false
     private var typeSelect = TypeSelect()
@@ -63,14 +64,16 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
             colorTag: shelf.colorTag,
             isPinned: shelf.isPinned,
             watchedFolderID: shelf.watchedFolderID,
-            watchedFolderName: shelf.watchedFolderName
+            watchedFolderName: shelf.watchedFolderName,
+            screenshotTopRight: screenshotTopRight
         )
     }
 
     /// - Parameter restoringFrame: Where a shelf from a previous launch was; when
     ///   nil the shelf opens centred on `location`.
-    init(shelf: Shelf, near location: NSPoint, restoringFrame: CGRect? = nil) {
+    init(shelf: Shelf, near location: NSPoint, restoringFrame: CGRect? = nil, screenshotTopRight: Bool = false) {
         self.shelf = shelf
+        self.screenshotTopRight = screenshotTopRight
         let panel = ShelfPanel(size: Self.size(for: shelf))
         super.init(window: panel)
 
@@ -82,7 +85,10 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
             in: ShelfDropView(shelf: shelf)
         )
 
-        if let restoringFrame {
+        if screenshotTopRight {
+            let anchor = restoringFrame.map { NSPoint(x: $0.midX, y: $0.midY) } ?? location
+            placeScreenshotShelf(near: anchor)
+        } else if let restoringFrame {
             restore(restoringFrame)
         } else {
             place(near: location)
@@ -179,6 +185,14 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
         ShelfLayout.size(itemCount: shelf.items.count, isExpanded: shelf.isExpanded, viewMode: shelf.viewMode)
     }
 
+    /// Screen-relative placement, intentionally not edge-docked so it stays visible.
+    private func placeScreenshotShelf(near location: NSPoint) {
+        let screen = NSScreen.screens.first { $0.frame.contains(location) } ?? NSScreen.main
+        guard let visible = screen?.visibleFrame else { return }
+        shelf.dockedEdge = nil
+        setFrame(ShelfLayout.screenshotFrame(size: Self.size(for: shelf), in: visible), animated: false)
+    }
+
     private func place(near location: NSPoint) {
         guard let panel else { return }
         let size = panel.frame.size
@@ -243,7 +257,9 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
             frame.origin.x = frame.midX - size.width / 2
         }
         frame.size = size
-        let settled = docking.settle(frame, in: visibleFrame).frame
+        let settled = screenshotTopRight
+            ? ShelfLayout.screenshotFrame(size: size, in: visibleFrame)
+            : docking.settle(frame, in: visibleFrame).frame
         if isHidden {
             // Resize where it will reappear; the tab keeps showing the count.
             shownFrame = settled
@@ -281,6 +297,13 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) {
         guard !isApplyingFrame else { return }
+        if screenshotTopRight, let panel, let visible = (panel.screen ?? NSScreen.main)?.visibleFrame {
+            let anchored = ShelfLayout.screenshotFrame(size: panel.frame.size, in: visible)
+            // Ignore delayed move notifications for our own frame changes.
+            if abs(panel.frame.minX - anchored.minX) < 2 && abs(panel.frame.minY - anchored.minY) < 2 { return }
+            // A real user move leaves the default anchor until a fresh shelf opens.
+            screenshotTopRight = false
+        }
         scheduleSettle()
     }
 

@@ -161,7 +161,8 @@ final class ShelfManager {
     func addArrivals(
         _ urls: [URL],
         fromWatchedFolder folderID: WatchedFolder.ID,
-        folderName: String? = nil
+        folderName: String? = nil,
+        isScreenshots: Bool = false
     ) -> Shelf {
         if let shelfID = watchedFolderShelves[folderID],
            let controller = controllers.first(where: { $0.shelf.id == shelfID }) {
@@ -174,7 +175,7 @@ final class ShelfManager {
         shelf.watchedFolderID = folderID
         shelf.watchedFolderName = folderName
         shelf.add(urls)
-        open(ShelfWindowController(shelf: shelf, near: NSEvent.mouseLocation))
+        open(ShelfWindowController(shelf: shelf, near: NSEvent.mouseLocation, screenshotTopRight: isScreenshots))
         watchedFolderShelves[folderID] = shelf.id
         return shelf
     }
@@ -272,7 +273,13 @@ final class ShelfManager {
         if let folderID = shelf.watchedFolderID {
             watchedFolderShelves[folderID] = shelf.id
         }
-        open(ShelfWindowController(shelf: shelf, near: NSEvent.mouseLocation, restoringFrame: snapshot.frame))
+        // Existing screenshot shelves from older builds migrate once. A user-moved
+        // shelf persists false and returns to that manual position on later launches.
+        let wasScreenshotFolder = snapshot.watchedFolderID.map { id in
+            WatchedFolders.shared.folders.contains { $0.id == id && $0.isScreenshots }
+        } ?? false
+        let anchor = snapshot.screenshotTopRight ?? wasScreenshotFolder
+        open(ShelfWindowController(shelf: shelf, near: NSEvent.mouseLocation, restoringFrame: snapshot.frame, screenshotTopRight: anchor))
         return shelf
     }
 

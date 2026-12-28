@@ -18,6 +18,15 @@ enum ShelfLayout {
     static let collapsedPreviewSide: CGFloat = 150
     static let collapsedThumbnailSide: CGFloat = 122
 
+    /// Margin from the screen's usable upper-right corner, below the menu bar.
+    static let screenshotShelfMargin: CGFloat = 12
+
+    static func screenshotFrame(size: CGSize, in visible: CGRect) -> CGRect {
+        let x = max(visible.minX, visible.maxX - size.width - screenshotShelfMargin)
+        let y = max(visible.minY, visible.maxY - size.height - screenshotShelfMargin)
+        return CGRect(origin: CGPoint(x: x, y: y), size: size)
+    }
+
     static var expandedWidth: CGFloat {
         CGFloat(gridColumns) * tileSize.width + CGFloat(gridColumns - 1) * tileSpacing + contentPadding * 2
     }

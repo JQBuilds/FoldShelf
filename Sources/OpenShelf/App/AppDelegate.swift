@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if folder.isScreenshots && Preferences.shared.copiesLatestScreenshot {
                 self.screenshotClipboard.copyLatest(from: urls)
             }
-            let shelf = self.shelves.addArrivals(urls, fromWatchedFolder: folder.id, folderName: folder.name)
+            let shelf = self.shelves.addArrivals(urls, fromWatchedFolder: folder.id, folderName: folder.name, isScreenshots: folder.isScreenshots)
             folder.action.run(on: urls, sourceShelfID: shelf.id)
         }
         IntentShelves.manager = shelves

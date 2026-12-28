@@ -64,6 +64,8 @@ struct ShelfSnapshot: Codable, Equatable, Sendable {
     var isPinned: Bool = false
     var watchedFolderID: UUID? = nil
     var watchedFolderName: String? = nil
+    /// Nil in older snapshots; true for a screenshot shelf at its default anchor.
+    var screenshotTopRight: Bool? = nil
 
     init(
         id: UUID? = nil,
@@ -78,7 +80,8 @@ struct ShelfSnapshot: Codable, Equatable, Sendable {
         colorTag: ShelfColorTag = .none,
         isPinned: Bool = false,
         watchedFolderID: UUID? = nil,
-        watchedFolderName: String? = nil
+        watchedFolderName: String? = nil,
+        screenshotTopRight: Bool? = nil
     ) {
         self.id = id
         self.items = items
@@ -93,12 +96,13 @@ struct ShelfSnapshot: Codable, Equatable, Sendable {
         self.isPinned = isPinned
         self.watchedFolderID = watchedFolderID
         self.watchedFolderName = watchedFolderName
+        self.screenshotTopRight = screenshotTopRight
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, items, frame, dockedEdge, isExpanded, viewMode
         case sortMode, sortDirection, customTitle, colorTag, isPinned
-        case watchedFolderID, watchedFolderName
+        case watchedFolderID, watchedFolderName, screenshotTopRight
     }
 
     init(from decoder: any Decoder) throws {
@@ -116,6 +120,7 @@ struct ShelfSnapshot: Codable, Equatable, Sendable {
         isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
         watchedFolderID = try container.decodeIfPresent(UUID.self, forKey: .watchedFolderID)
         watchedFolderName = try container.decodeIfPresent(String.self, forKey: .watchedFolderName)
+        screenshotTopRight = try container.decodeIfPresent(Bool.self, forKey: .screenshotTopRight)
     }
 
     /// Short human-readable label for menus (e.g., recently closed shelves).
