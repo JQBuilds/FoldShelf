@@ -62,16 +62,14 @@ final class PromisedFiles {
 
     /// Where promised files are written, one folder per drop.
     nonisolated static var receivingFolder: URL {
-        URL.applicationSupportDirectory
-            .appendingPathComponent("OpenShelf", isDirectory: true)
+        AppEnvironment.supportDirectory
             .appendingPathComponent("Promised", isDirectory: true)
     }
 
     /// Where received files go to outlast the cleanup: on a shelf, on the
     /// clipboard, AirDropped.
     nonisolated static var keptFolder: URL {
-        URL.applicationSupportDirectory
-            .appendingPathComponent("OpenShelf", isDirectory: true)
+        AppEnvironment.supportDirectory
             .appendingPathComponent("From Other Apps", isDirectory: true)
     }
 

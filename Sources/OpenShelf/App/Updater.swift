@@ -21,18 +21,24 @@ final class Updater: NSObject {
 
     private override init() {
         super.init()
-        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
+        controller = SPUStandardUpdaterController(
+            startingUpdater: AppEnvironment.isAutoUpdateEnabled,
+            updaterDelegate: self,
+            userDriverDelegate: self
+        )
     }
 
     var updater: SPUUpdater { controller.updater }
 
     /// Starts the updater; call once at launch so scheduled checks run.
     func start() {
+        guard AppEnvironment.isAutoUpdateEnabled else { return }
         _ = controller
     }
 
     /// Checks now, or shows the update a background check already found.
     func checkForUpdates() {
+        guard AppEnvironment.isAutoUpdateEnabled else { return }
         NSApp.activate()
         controller.checkForUpdates(nil)
     }

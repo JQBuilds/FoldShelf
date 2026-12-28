@@ -174,19 +174,14 @@ struct ToolLocations: Sendable {
 
 /// Tools OpenShelf downloaded itself (see `ToolInstaller`).
 enum ManagedTools {
-    /// ~/Library/Application Support/OpenShelf/Tools, for ffmpeg, ffprobe and Pandoc.
+    /// ~/Library/Application Support/<OpenShelf>/Tools, for ffmpeg, ffprobe and Pandoc.
     static var directory: URL {
-        support.appendingPathComponent("OpenShelf/Tools", isDirectory: true)
+        AppEnvironment.supportDirectory.appendingPathComponent("Tools", isDirectory: true)
     }
 
-    /// ~/Library/Application Support/OpenShelf/Models, where people put
+    /// ~/Library/Application Support/<OpenShelf>/Models, where people put
     /// whisper.cpp's speech models. OpenShelf never downloads one itself.
     static var modelsDirectory: URL {
-        support.appendingPathComponent("OpenShelf/Models", isDirectory: true)
-    }
-
-    private static var support: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        AppEnvironment.supportDirectory.appendingPathComponent("Models", isDirectory: true)
     }
 }

@@ -31,8 +31,7 @@ enum IntentFiles {
     /// Where Add to Shelf keeps files that arrive without a place on disk,
     /// so they're still there after the shortcut finishes.
     nonisolated static var keptFolder: URL {
-        URL.applicationSupportDirectory
-            .appendingPathComponent("OpenShelf", isDirectory: true)
+        AppEnvironment.supportDirectory
             .appendingPathComponent("From Shortcuts", isDirectory: true)
     }
 

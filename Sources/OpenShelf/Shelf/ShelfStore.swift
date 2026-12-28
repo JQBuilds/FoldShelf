@@ -24,8 +24,7 @@ enum ShelfStore {
     }
 
     static var defaultURL: URL {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return support.appendingPathComponent("OpenShelf/shelves.json")
+        AppEnvironment.supportDirectory.appendingPathComponent("shelves.json")
     }
 
     static func save(_ shelves: [ShelfSnapshot], to url: URL = defaultURL) throws {

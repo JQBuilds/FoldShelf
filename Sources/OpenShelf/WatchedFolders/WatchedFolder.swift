@@ -131,8 +131,7 @@ enum WatchedFolderStore {
     }
 
     static var defaultURL: URL {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return support.appendingPathComponent("OpenShelf/watched-folders.json")
+        AppEnvironment.supportDirectory.appendingPathComponent("watched-folders.json")
     }
 
     static func save(_ folders: [WatchedFolder], to url: URL = defaultURL) throws {

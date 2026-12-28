@@ -69,7 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PromisedFiles.shared.start(shelved: shelves.openShelves.flatMap { $0.items.map(\.url) })
         WatchedFolders.shared.start()
         TourWindowController.tidyUpPracticeFiles()
-        TourWindowController.presentIfNeeded()
+        if AppEnvironment.allowsFirstLaunchTour {
+            TourWindowController.presentIfNeeded()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

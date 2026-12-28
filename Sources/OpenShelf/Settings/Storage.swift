@@ -7,22 +7,25 @@ import ServiceManagement
 /// writes to; none comes from a file or from the user. Tests pass
 /// temporary folders.
 struct StorageLocations: Sendable {
-    static let bundleIdentifier = "app.openshelf.OpenShelf"
+    static let bundleIdentifier = AppEnvironment.officialBundleIdentifier
 
-    /// ~/Library/Application Support/OpenShelf.
+    /// ~/Library/Application Support/<OpenShelf>.
     var support: URL
     /// ~/Library.
     var library: URL
     /// Where OpenShelf installs ffmpeg, Pandoc and LibreOffice.
     var install: InstallLocations
+    /// Bundle identifier for caches, preferences and web data.
+    var bundleIdentifier: String = AppEnvironment.bundleIdentifier
 
     static var standard: StorageLocations {
         let fileManager = FileManager.default
         return StorageLocations(
-            support: ManagedTools.directory.deletingLastPathComponent(),
+            support: AppEnvironment.supportDirectory,
             library: fileManager.urls(for: .libraryDirectory, in: .userDomainMask).first
                 ?? fileManager.homeDirectoryForCurrentUser.appendingPathComponent("Library", isDirectory: true),
-            install: .standard
+            install: .standard,
+            bundleIdentifier: AppEnvironment.bundleIdentifier
         )
     }
 
@@ -37,18 +40,18 @@ struct StorageLocations: Sendable {
     /// `WatchedFolderStore.defaultURL`.
     var watchedFolders: URL { support.appendingPathComponent("watched-folders.json") }
     /// Update downloads (Sparkle), the URL cache and system caches.
-    var caches: URL { library.appendingPathComponent("Caches/\(Self.bundleIdentifier)", isDirectory: true) }
+    var caches: URL { library.appendingPathComponent("Caches/\(bundleIdentifier)", isDirectory: true) }
     /// Cookies and storage of OpenShelf's network requests.
     var httpStorage: [URL] {
         [
-            library.appendingPathComponent("HTTPStorages/\(Self.bundleIdentifier)", isDirectory: true),
-            library.appendingPathComponent("HTTPStorages/\(Self.bundleIdentifier).binarycookies"),
+            library.appendingPathComponent("HTTPStorages/\(bundleIdentifier)", isDirectory: true),
+            library.appendingPathComponent("HTTPStorages/\(bundleIdentifier).binarycookies"),
         ]
     }
     /// The web view that shows release notes in the update window.
-    var webKit: URL { library.appendingPathComponent("WebKit/\(Self.bundleIdentifier)", isDirectory: true) }
+    var webKit: URL { library.appendingPathComponent("WebKit/\(bundleIdentifier)", isDirectory: true) }
     /// OpenShelf's settings. In use while it runs, so it's reset rather than trashed.
-    var preferences: URL { library.appendingPathComponent("Preferences/\(Self.bundleIdentifier).plist") }
+    var preferences: URL { library.appendingPathComponent("Preferences/\(bundleIdentifier).plist") }
 
     /// What Remove All moves to the Trash, besides OpenShelf's own
     /// LibreOffice (`ownToolPaths`). The settings file is reset instead.
@@ -375,7 +378,7 @@ final class StorageModel {
         if SMAppService.mainApp.status == .enabled {
             try? SMAppService.mainApp.unregister()
         }
-        UserDefaults.standard.removePersistentDomain(forName: StorageLocations.bundleIdentifier)
+        UserDefaults.standard.removePersistentDomain(forName: locations.bundleIdentifier)
         beforeQuitting?()
         NSApp.terminate(nil)
     }

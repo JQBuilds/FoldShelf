@@ -1,7 +1,9 @@
 APP_NAME   := OpenShelf
+DEV_APP_NAME := OpenShelf-Dev
 ARCH       := $(shell uname -m)
 BUILD_DIR  := build
 APP_BUNDLE := $(BUILD_DIR)/$(APP_NAME).app
+DEV_APP_BUNDLE := $(BUILD_DIR)/$(DEV_APP_NAME).app
 SOURCES    := $(shell find Sources -name '*.swift')
 
 # With only the Command Line Tools installed, the macOS 27 SDK's SwiftUI macros
@@ -47,7 +49,7 @@ define bundle_app
 	SIGN_IDENTITY="$(SIGN_IDENTITY)" sh scripts/sign.sh "$(APP_BUNDLE)"
 endef
 
-.PHONY: build app run test clean release dmg sparkle notarize notarize-dmg
+.PHONY: build app dev-app run test clean release dmg sparkle notarize notarize-dmg
 
 # Builds with swiftc directly so it works even where SwiftPM manifests cannot.
 build: $(BUILD_DIR)/$(APP_NAME)
@@ -69,6 +71,18 @@ $(SPARKLE_FRAMEWORK):
 # Wraps the binary in a signed .app bundle (ad-hoc unless SIGN_IDENTITY is set) with Sparkle embedded.
 app: build
 	$(bundle_app)
+
+# Builds an independent dev/test .app bundle with its own bundle identifier
+# (dev.jqbuilds.OpenShelfDev), settings, and Application Support folder
+# (OpenShelf-Dev), leaving /Applications/OpenShelf.app untouched.
+dev-app: build
+	rm -rf "$(DEV_APP_BUNDLE)"
+	mkdir -p "$(DEV_APP_BUNDLE)/Contents/MacOS" "$(DEV_APP_BUNDLE)/Contents/Resources" "$(DEV_APP_BUNDLE)/Contents/Frameworks"
+	cp "$(BUILD_DIR)/$(APP_NAME)" "$(DEV_APP_BUNDLE)/Contents/MacOS/$(APP_NAME)"
+	cp Support/Info-Dev.plist "$(DEV_APP_BUNDLE)/Contents/Info.plist"
+	cp Support/AppIcon.icns "$(DEV_APP_BUNDLE)/Contents/Resources/AppIcon.icns"
+	ditto "$(SPARKLE_FRAMEWORK)" "$(DEV_APP_BUNDLE)/Contents/Frameworks/Sparkle.framework"
+	SKIP_APPINTENTS=1 SIGN_IDENTITY="$(SIGN_IDENTITY)" sh scripts/sign.sh "$(DEV_APP_BUNDLE)"
 
 run: app
 	open "$(APP_BUNDLE)"
