@@ -150,7 +150,7 @@ private struct CollapsedShelfView: View {
     @State private var isHovered = false
 
     var body: some View {
-        StackPreview(items: Array(shelf.items.suffix(3)), totalCount: shelf.items.count, isSpread: isHovered)
+        StackPreview(items: shelf.collapsedPreviewItems, totalCount: shelf.items.count, isSpread: isHovered)
             .frame(width: 100, height: 100)
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.15)) { isHovered = hovering }
@@ -158,7 +158,7 @@ private struct CollapsedShelfView: View {
             .overlay {
                 DragSourceArea(
                     isSelected: { true },
-                    dragItems: { shelf.items },
+                    dragItems: { shelf.outboundDragItems() },
                     onSelect: { _ in },
                     onDoubleClick: { withAnimation(.smooth(duration: 0.25)) { shelf.isExpanded = true } },
                     menu: { anchor in ShelfMenu.make(for: shelf.items, in: shelf, anchor: anchor) },
@@ -180,9 +180,9 @@ private struct StackPreview: View {
 
     var body: some View {
         ZStack {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                // The newest item sits on top, older ones fan out behind it.
-                let depth = CGFloat(items.count - 1 - index)
+            // Draw in reverse so items[0] (first in Grid, List, and outbound drag) sits on top.
+            ForEach(Array(items.enumerated()).reversed(), id: \.element.id) { index, item in
+                let depth = CGFloat(index)
                 let spread: CGFloat = isSpread ? 1.8 : 1
                 Thumbnail(item: item)
                     .frame(width: 76, height: 76)

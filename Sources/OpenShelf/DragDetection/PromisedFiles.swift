@@ -211,26 +211,24 @@ final class PromisedFiles {
         let folder = Self.receivingFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            collector.expect(Self.startReceiving(receivers, into: folder, on: queue, reader: collector.reader))
+            collector.expect(Self.startReceiving(receivers, into: folder, on: queue, collector: collector))
         } catch {
             collector.fail(error)
         }
         receipts[drag] = Receipt(folder: folder, task: Task { try await collector.result() })
     }
 
-    /// Asks each receiver for its files. Nonisolated so that `reader`, which
-    /// AppKit calls on `queue`, isn't bound to the main actor (Swift would
-    /// stop the app when it's called there). Returns how many files the
-    /// promises name, which older-style ones may not keep to.
+    /// Asks each receiver for its files, tagging each receiver with its source
+    /// slot index so concurrent completions still deliver in source drag order.
     private nonisolated static func startReceiving(
         _ receivers: [NSFilePromiseReceiver],
         into folder: URL,
         on queue: OperationQueue,
-        reader: @escaping @Sendable (URL, (any Error)?) -> Void
+        collector: PromiseCollector
     ) -> Int {
         var count = 0
-        for receiver in receivers {
-            receiver.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue, reader: reader)
+        for (slot, receiver) in receivers.enumerated() {
+            receiver.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue, reader: collector.reader(forSlot: slot))
             // Only known once receiving has started.
             count += receiver.fileNames.isEmpty ? max(receiver.fileTypes.count, 1) : receiver.fileNames.count
         }
@@ -468,7 +466,8 @@ final class PromiseCollector: @unchecked Sendable {
     private let lock = NSLock()
     private var expected: Int?
     private var arrived = 0
-    private var urls: [URL] = []
+    private var receivedItems: [(slot: Int, arrivalOrder: Int, url: URL)] = []
+    private var nextArrivalOrder = 0
     private var failures = 0
     private var firstError: (any Error)?
     /// Changes on every arrival, so a check scheduled before it is moot.
@@ -492,6 +491,12 @@ final class PromiseCollector: @unchecked Sendable {
         { [self] url, error in received(url, error: error) }
     }
 
+    /// Returns a reader tagged with the receiver's source index so concurrent
+    /// completions preserve drag order instead of race order.
+    func reader(forSlot slot: Int) -> @Sendable (URL, (any Error)?) -> Void {
+        { [self] url, error in received(url, error: error, slot: slot) }
+    }
+
     /// How many files the promises name, known once receiving has started.
     func expect(_ count: Int) {
         lock.withLock {
@@ -505,7 +510,7 @@ final class PromiseCollector: @unchecked Sendable {
         }
     }
 
-    func received(_ url: URL, error: (any Error)?) {
+    func received(_ url: URL, error: (any Error)?, slot: Int? = nil) {
         lock.withLock {
             guard outcome == nil else { return }
             arrived += 1
@@ -513,7 +518,9 @@ final class PromiseCollector: @unchecked Sendable {
                 failures += 1
                 if firstError == nil { firstError = error }
             } else {
-                urls.append(url)
+                let order = nextArrivalOrder
+                nextArrivalOrder += 1
+                receivedItems.append((slot: slot ?? order, arrivalOrder: order, url: url))
             }
             scheduleCheck()
         }
@@ -565,7 +572,13 @@ final class PromiseCollector: @unchecked Sendable {
             lock.withLock {
                 guard generation == scheduled, outcome == nil else { return }
                 let missing = failures + max(expected - arrived, 0)
-                finish(urls.isEmpty ? .failure(firstError ?? PromisedFileError.notDelivered) : .success(Delivery(urls: urls, missing: missing)))
+                let orderedURLs = receivedItems
+                    .sorted { lhs, rhs in
+                        if lhs.slot != rhs.slot { return lhs.slot < rhs.slot }
+                        return lhs.arrivalOrder < rhs.arrivalOrder
+                    }
+                    .map(\.url)
+                finish(orderedURLs.isEmpty ? .failure(firstError ?? PromisedFileError.notDelivered) : .success(Delivery(urls: orderedURLs, missing: missing)))
             }
         }
     }

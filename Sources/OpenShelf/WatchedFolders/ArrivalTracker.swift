@@ -40,6 +40,10 @@ struct ArrivalTracker {
         var isRegularFile: Bool
         /// Finder is still copying it.
         var isBusy = false
+        /// Credible filesystem creation timestamp, if known.
+        var creationDate: Date? = nil
+        /// Filesystem modification timestamp, if known.
+        var modificationDate: Date? = nil
     }
 
     private struct Candidate {
@@ -47,6 +51,15 @@ struct ArrivalTracker {
         var size: Int64
         var isBusy: Bool
         var unchangedSince: Date
+        var firstSeenAt: Date
+        var creationDate: Date?
+        var modificationDate: Date?
+    }
+
+    private struct ReadyItem {
+        var name: String
+        var creationDate: Date?
+        var firstSeenAt: Date
     }
 
     static let settleInterval: TimeInterval = 1
@@ -79,7 +92,7 @@ struct ArrivalTracker {
         known = known.filter { present.contains($0.key) }
         pending = pending.filter { present.contains($0.key) }
 
-        var ready: [String] = []
+        var ready: [ReadyItem] = []
         for entry in eligible {
             if let number = known[entry.name] {
                 // Same file, or one saved over it in place: not new either way.
@@ -95,17 +108,48 @@ struct ArrivalTracker {
             guard let candidate = pending[entry.name],
                   candidate.size == entry.size, candidate.isBusy == entry.isBusy, candidate.fileNumber == entry.fileNumber
             else {
-                // Just appeared, or changed since the last listing: start waiting again.
-                pending[entry.name] = Candidate(fileNumber: entry.fileNumber, size: entry.size, isBusy: entry.isBusy, unchangedSince: now)
+                // Just appeared, or changed since the last listing: start waiting again,
+                // while preserving the earliest firstSeenAt and credible creationDate.
+                let previous = pending[entry.name]
+                let firstSeen = previous?.firstSeenAt ?? now
+                let creation = entry.creationDate ?? previous?.creationDate
+                pending[entry.name] = Candidate(
+                    fileNumber: entry.fileNumber,
+                    size: entry.size,
+                    isBusy: entry.isBusy,
+                    unchangedSince: now,
+                    firstSeenAt: firstSeen,
+                    creationDate: creation,
+                    modificationDate: entry.modificationDate ?? previous?.modificationDate
+                )
                 continue
             }
             let wait = entry.size > 0 ? Self.settleInterval : Self.emptySettleInterval
             guard !entry.isBusy, now.timeIntervalSince(candidate.unchangedSince) >= wait else { continue }
             pending[entry.name] = nil
             known.updateValue(entry.fileNumber, forKey: entry.name)
-            ready.append(entry.name)
+            ready.append(ReadyItem(
+                name: entry.name,
+                creationDate: entry.creationDate ?? candidate.creationDate,
+                firstSeenAt: candidate.firstSeenAt
+            ))
         }
-        return ready.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        return ready.sorted { lhs, rhs in
+            if let a = lhs.creationDate, let b = rhs.creationDate, abs(a.timeIntervalSince(b)) > 1e-6 {
+                return a < b
+            }
+            if (lhs.creationDate != nil) != (rhs.creationDate != nil) {
+                return lhs.creationDate != nil
+            }
+            let nameOrder = CaptureTimestampResolver.naturalFileNameCompare(lhs.name, rhs.name)
+            if nameOrder != .orderedSame {
+                return nameOrder == .orderedAscending
+            }
+            if lhs.firstSeenAt != rhs.firstSeenAt {
+                return lhs.firstSeenAt < rhs.firstSeenAt
+            }
+            return lhs.name < rhs.name
+        }.map(\.name)
     }
 
     private static func isEligible(_ entry: Entry) -> Bool {

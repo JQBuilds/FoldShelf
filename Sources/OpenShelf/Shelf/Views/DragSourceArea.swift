@@ -1,6 +1,48 @@
 import AppKit
 import SwiftUI
 
+/// Builds and reads ordered AppKit drag payloads so outbound `NSDraggingItem`
+/// and pasteboard file URL order strictly matches shelf display & selection order.
+@MainActor
+enum DragPayloadBuilder {
+    static func draggingItems(for items: [ShelfItem], bounds: CGRect) -> [NSDraggingItem] {
+        let side = min(bounds.width, bounds.height, 64)
+        let origin = NSPoint(x: bounds.midX - side / 2, y: bounds.midY - side / 2)
+        return items.enumerated().map { index, item in
+            let draggingItem = NSDraggingItem(pasteboardWriter: item.url as NSURL)
+            let offset = CGFloat(min(index, 4)) * 3
+            draggingItem.setDraggingFrame(
+                NSRect(x: origin.x + offset, y: origin.y - offset, width: side, height: side),
+                contents: item.thumbnail
+            )
+            return draggingItem
+        }
+    }
+
+    /// Writes `urls` to `pasteboard` in exact array order using `NSURL` pasteboard writers,
+    /// mirroring how `NSDraggingSession` populates the dragging pasteboard.
+    static func writeToPasteboard(_ urls: [URL], pasteboard: NSPasteboard) {
+        pasteboard.clearContents()
+        pasteboard.writeObjects(urls.map { $0 as NSURL })
+    }
+
+    /// Reads file URLs from `pasteboard` in exact item order (preserving index 0..N-1).
+    static func readFileURLs(from pasteboard: NSPasteboard) -> [URL] {
+        if let items = pasteboard.pasteboardItems, !items.isEmpty {
+            let extracted: [URL] = items.compactMap { item in
+                guard let raw = item.string(forType: .fileURL),
+                      let url = URL(string: raw),
+                      url.isFileURL
+                else { return nil }
+                return url.standardizedFileURL
+            }
+            if !extracted.isEmpty { return extracted }
+        }
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        return urls.map(\.standardizedFileURL)
+    }
+}
+
 /// A transparent AppKit layer that turns clicks into selection changes and drags
 /// into a multi-file drag session. SwiftUI's `onDrag` can only carry one item,
 /// so shelf items use this instead.
@@ -82,19 +124,10 @@ final class DragSourceView: NSView, NSDraggingSource {
     private func beginDrag(with event: NSEvent) {
         guard let items = configuration?.dragItems(), !items.isEmpty else { return }
         draggedItems = items
+        Shelf.activeDraggedItemIDs = Set(items.map(\.id))
         configuration?.onDragBegan()
 
-        let side = min(bounds.width, bounds.height, 64)
-        let origin = NSPoint(x: bounds.midX - side / 2, y: bounds.midY - side / 2)
-        let draggingItems = items.enumerated().map { index, item in
-            let draggingItem = NSDraggingItem(pasteboardWriter: item.url as NSURL)
-            let offset = CGFloat(min(index, 4)) * 3
-            draggingItem.setDraggingFrame(
-                NSRect(x: origin.x + offset, y: origin.y - offset, width: side, height: side),
-                contents: item.thumbnail
-            )
-            return draggingItem
-        }
+        let draggingItems = DragPayloadBuilder.draggingItems(for: items, bounds: bounds)
         let session = beginDraggingSession(with: draggingItems, event: event, source: self)
         session.animatesToStartingPositionsOnCancelOrFail = true
         session.draggingFormation = items.count > 1 ? .pile : .none
@@ -110,6 +143,7 @@ final class DragSourceView: NSView, NSDraggingSource {
         let items = draggedItems
         draggedItems = []
         Shelf.activeDragSource = nil
+        Shelf.activeDraggedItemIDs = []
         configuration?.onDragEnded(items, operation)
     }
 }

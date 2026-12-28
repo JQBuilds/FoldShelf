@@ -1,15 +1,20 @@
 import AppKit
 import Observation
 
-/// Creates shelves, keeps track of which one was used most recently, and saves
-/// them so they come back after a relaunch.
+/// Creates shelves, keeps track of which one was used most recently, manages
+/// recently closed shelves, and saves them so they come back after a relaunch.
 @MainActor
 @Observable
 final class ShelfManager {
+    private static let maxRecentlyClosed = 15
+
     /// Ordered from least to most recently used.
     private var controllers: [ShelfWindowController] = []
+    /// Most recently closed non-empty shelves first, persisted between launches.
+    private(set) var recentlyClosed: [RecentlyClosedShelf] = []
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private let storeURL: URL
+    @ObservationIgnored private let recentlyClosedURL: URL
     @ObservationIgnored private var isSaving = true
     /// The shelf each watched folder's new files go on, while it's open.
     @ObservationIgnored private var watchedFolderShelves: [WatchedFolder.ID: Shelf.ID] = [:]
@@ -18,14 +23,22 @@ final class ShelfManager {
     /// with their files and places, until Show Shelves; a relaunch shows them.
     private(set) var areHidden = false
 
-    init(storeURL: URL = ShelfStore.defaultURL) {
+    init(storeURL: URL = ShelfStore.defaultURL, recentlyClosedURL: URL? = nil) {
         self.storeURL = storeURL
+        self.recentlyClosedURL = recentlyClosedURL
+            ?? storeURL.deletingLastPathComponent().appendingPathComponent("recently-closed-shelves.json")
+        self.recentlyClosed = ShelfStore.loadRecentlyClosed(from: self.recentlyClosedURL)
     }
 
     var hasShelves: Bool { !controllers.isEmpty }
 
-    /// Open shelves, most recently used first, for the menu-bar menu.
-    var openShelves: [Shelf] { controllers.reversed().map(\.shelf) }
+    /// Open shelves, pinned first then most recently used first, for the menu-bar menu.
+    var openShelves: [Shelf] {
+        let mru = controllers.reversed().map(\.shelf)
+        let pinned = mru.filter(\.isPinned)
+        let regular = mru.filter { !$0.isPinned }
+        return pinned + regular
+    }
 
     /// The selected files of the shelf that has keyboard focus, or nil when none has.
     var keyShelfSelection: [URL]? {
@@ -48,6 +61,14 @@ final class ShelfManager {
 
     /// The most recently used shelf, or nil when none is open.
     var recentShelf: Shelf? { controllers.last?.shelf }
+
+    /// Whether `point` (in screen coordinates) is already inside any visible shelf panel.
+    func hasVisibleShelf(containing point: NSPoint) -> Bool {
+        guard !areHidden else { return false }
+        return controllers.contains { controller in
+            controller.isPanelVisible && (controller.frameShown?.insetBy(dx: -12, dy: -12).contains(point) ?? false)
+        }
+    }
 
     /// Puts every shelf out of sight, edge tabs too, keeping each as it is.
     func hideAll() {
@@ -81,30 +102,51 @@ final class ShelfManager {
 
     /// A new shelf while shelves are hidden brings them all back with it.
     @discardableResult
-    func newShelf(with urls: [URL] = [], near location: NSPoint = NSEvent.mouseLocation) -> Shelf {
+    func newShelf(
+        with urls: [URL] = [],
+        near location: NSPoint = NSEvent.mouseLocation,
+        title: String? = nil,
+        isTransientShake: Bool = false
+    ) -> Shelf {
         unhideAll()
-        return makeShelf(with: urls, near: location)
+        return makeShelf(with: urls, near: location, title: title, isTransientShake: isTransientShake)
     }
 
     /// Opens a shelf without changing whether shelves are hidden: while they
     /// are, it joins them out of sight.
-    private func makeShelf(with urls: [URL], near location: NSPoint) -> Shelf {
+    private func makeShelf(
+        with urls: [URL],
+        near location: NSPoint,
+        title: String? = nil,
+        isTransientShake: Bool = false
+    ) -> Shelf {
         let shelf = Shelf()
+        shelf.customTitle = title
+        shelf.isTransientShakeShelf = isTransientShake && urls.isEmpty
         shelf.add(urls)
         open(ShelfWindowController(shelf: shelf, near: location))
         return shelf
     }
 
+    /// Dismisses any shake-summoned shelf that never received a drop.
+    func dismissEmptyTransientShakeShelves() {
+        let stale = controllers.filter { $0.shelf.isTransientShakeShelf && $0.shelf.items.isEmpty && !$0.shelf.isPinned }
+        for controller in stale {
+            controller.dismiss()
+        }
+    }
+
     /// Adding files while shelves are hidden brings them all back, so the
     /// files land somewhere they can be seen.
-    func addToRecentShelf(_ urls: [URL]) {
+    func addToRecentShelf(_ urls: [URL], near fallbackLocation: NSPoint = NSEvent.mouseLocation) {
         guard let recent = controllers.last else {
-            newShelf(with: urls)
+            newShelf(with: urls, near: fallbackLocation)
             return
         }
         unhideAll()
         recent.shelf.add(urls)
         recent.present()
+        scheduleSave()
     }
 
     /// Puts files that just arrived in a watched folder on that folder's
@@ -113,7 +155,11 @@ final class ShelfManager {
     /// Arrivals don't undo Hide Shelves: while shelves are hidden the files
     /// go on the folder's shelf, or a new one, out of sight with the rest.
     @discardableResult
-    func addArrivals(_ urls: [URL], fromWatchedFolder folderID: WatchedFolder.ID) -> Shelf {
+    func addArrivals(
+        _ urls: [URL],
+        fromWatchedFolder folderID: WatchedFolder.ID,
+        folderName: String? = nil
+    ) -> Shelf {
         if let shelfID = watchedFolderShelves[folderID],
            let controller = controllers.first(where: { $0.shelf.id == shelfID }) {
             controller.shelf.add(urls)
@@ -121,7 +167,11 @@ final class ShelfManager {
             scheduleSave()
             return controller.shelf
         }
-        let shelf = makeShelf(with: urls, near: NSEvent.mouseLocation)
+        let shelf = Shelf()
+        shelf.watchedFolderID = folderID
+        shelf.watchedFolderName = folderName
+        shelf.add(urls)
+        open(ShelfWindowController(shelf: shelf, near: NSEvent.mouseLocation))
         watchedFolderShelves[folderID] = shelf.id
         return shelf
     }
@@ -149,28 +199,78 @@ final class ShelfManager {
         scheduleSave()
     }
 
-    func closeAll() {
-        for controller in controllers {
+    func closeAll(includingPinned: Bool = true) {
+        let targets = includingPinned ? controllers : controllers.filter { !$0.shelf.isPinned }
+        for controller in targets {
             controller.dismiss()
         }
+    }
+
+    // MARK: Recently closed shelves
+
+    /// Reopens a recently closed shelf by ID, restoring its files, ordering, and metadata.
+    @discardableResult
+    func reopenRecentlyClosed(_ id: UUID) -> Shelf? {
+        guard let index = recentlyClosed.firstIndex(where: { $0.id == id }) else { return nil }
+        let entry = recentlyClosed.remove(at: index)
+        saveRecentlyClosedNow()
+        return restore(snapshot: entry.snapshot, unhide: true)
+    }
+
+    /// Reopens the most recently closed shelf, if any.
+    @discardableResult
+    func reopenLastClosed() -> Shelf? {
+        guard let first = recentlyClosed.first else { return nil }
+        return reopenRecentlyClosed(first.id)
+    }
+
+    func clearRecentlyClosed() {
+        recentlyClosed.removeAll()
+        saveRecentlyClosedNow()
+    }
+
+    private func recordRecentlyClosed(_ snapshot: ShelfSnapshot) {
+        guard !snapshot.items.isEmpty else { return }
+        let keyPaths = snapshot.items.map(\.path)
+        recentlyClosed.removeAll { $0.snapshot.items.map(\.path) == keyPaths && $0.snapshot.customTitle == snapshot.customTitle }
+        recentlyClosed.insert(RecentlyClosedShelf(closedAt: .now, snapshot: snapshot), at: 0)
+        if recentlyClosed.count > Self.maxRecentlyClosed {
+            recentlyClosed.removeLast(recentlyClosed.count - Self.maxRecentlyClosed)
+        }
+        saveRecentlyClosedNow()
+    }
+
+    private func saveRecentlyClosedNow() {
+        guard isSaving else { return }
+        try? ShelfStore.saveRecentlyClosed(recentlyClosed, to: recentlyClosedURL)
     }
 
     // MARK: Saving and restoring
 
     /// Reopens the shelves saved at the end of the last session. Files that no
-    /// longer exist are skipped, and shelves left with nothing aren't reopened.
+    /// longer exist are skipped, and unpinned shelves left with nothing aren't reopened.
     func restoreSavedShelves() {
         for snapshot in ShelfStore.load(from: storeURL) {
-            let urls = snapshot.items.compactMap { ShelfStore.resolve($0) }
-            guard !urls.isEmpty else { continue }
-            let shelf = Shelf()
-            shelf.add(urls)
-            shelf.isExpanded = snapshot.isExpanded
-            shelf.viewMode = snapshot.viewMode
-            shelf.dockedEdge = snapshot.dockedEdge
-            open(ShelfWindowController(shelf: shelf, near: NSEvent.mouseLocation, restoringFrame: snapshot.frame))
+            _ = restore(snapshot: snapshot, unhide: false)
         }
         scheduleSave()
+    }
+
+    @discardableResult
+    private func restore(snapshot: ShelfSnapshot, unhide: Bool) -> Shelf? {
+        let resolved: [(url: URL, item: ShelfSnapshot.Item)] = snapshot.items.compactMap { item in
+            guard let url = ShelfStore.resolve(item) else { return nil }
+            return (url, item)
+        }
+        guard !resolved.isEmpty || snapshot.isPinned else { return nil }
+        if unhide { unhideAll() }
+        let shelf = Shelf(id: snapshot.id ?? UUID())
+        shelf.restore(from: snapshot, resolvedItems: resolved)
+        if let folderID = shelf.watchedFolderID {
+            watchedFolderShelves[folderID] = shelf.id
+        }
+        open(ShelfWindowController(shelf: shelf, near: NSEvent.mouseLocation, restoringFrame: snapshot.frame))
+        return shelf
     }
 
     /// Writes every open shelf to disk right away, e.g. when quitting.
@@ -179,6 +279,7 @@ final class ShelfManager {
         saveTask = nil
         guard isSaving else { return }
         try? ShelfStore.save(controllers.compactMap(\.snapshot), to: storeURL)
+        try? ShelfStore.saveRecentlyClosed(recentlyClosed, to: recentlyClosedURL)
     }
 
     /// Stops writing shelves to disk, for quitting after Settings → Storage →
@@ -202,6 +303,12 @@ final class ShelfManager {
     private func open(_ controller: ShelfWindowController) {
         controller.onClose = { [weak self] closed in
             guard let self else { return }
+            if let snapshot = closed.snapshot, !snapshot.items.isEmpty {
+                recordRecentlyClosed(snapshot)
+            }
+            if let folderID = closed.shelf.watchedFolderID, watchedFolderShelves[folderID] == closed.shelf.id {
+                watchedFolderShelves[folderID] = nil
+            }
             controllers.removeAll { $0 === closed }
             // Closing the last hidden shelf (Close All) leaves nothing hidden.
             if controllers.isEmpty { areHidden = false }

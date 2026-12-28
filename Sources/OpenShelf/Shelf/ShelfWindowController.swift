@@ -36,15 +36,34 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
 
     private var panel: ShelfPanel? { window as? ShelfPanel }
 
-    /// The frame to save and restore: where the shelf shows, even while hidden.
+    /// The frame and full v2 metadata to save and restore, even while hidden.
     var snapshot: ShelfSnapshot? {
-        guard !shelf.items.isEmpty, let frame = shownFrame ?? panel?.frame else { return nil }
+        guard (!shelf.items.isEmpty || shelf.isPinned), let frame = shownFrame ?? panel?.frame else { return nil }
         return ShelfSnapshot(
-            items: shelf.items.map { ShelfSnapshot.Item(path: $0.url.path, bookmark: $0.bookmark) },
+            id: shelf.id,
+            items: shelf.items.map {
+                ShelfSnapshot.Item(
+                    id: $0.id,
+                    path: $0.url.path,
+                    bookmark: $0.bookmark,
+                    captureDate: $0.captureTimestamp?.date,
+                    captureDateSource: $0.captureTimestamp?.source,
+                    addedAt: $0.addedAt,
+                    addedSequence: $0.addedSequence,
+                    manualOrder: $0.manualOrder
+                )
+            },
             frame: frame,
             dockedEdge: shelf.dockedEdge,
             isExpanded: shelf.isExpanded,
-            viewMode: shelf.viewMode
+            viewMode: shelf.viewMode,
+            sortMode: shelf.sortMode,
+            sortDirection: shelf.sortDirection,
+            customTitle: shelf.customTitle,
+            colorTag: shelf.colorTag,
+            isPinned: shelf.isPinned,
+            watchedFolderID: shelf.watchedFolderID,
+            watchedFolderName: shelf.watchedFolderName
         )
     }
 
@@ -185,13 +204,18 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
         setFrame(settled.frame, animated: false)
     }
 
-    /// Re-runs `layoutDidChange` whenever something that affects the window size changes.
+    /// Re-runs `layoutDidChange` whenever layout or persisted shelf state changes.
     private func observeLayout() {
         withObservationTracking {
-            _ = shelf.items.count
+            _ = shelf.items.map(\.id)
             _ = shelf.isExpanded
             _ = shelf.viewMode
             _ = shelf.dockedEdge
+            _ = shelf.sortMode
+            _ = shelf.sortDirection
+            _ = shelf.customTitle
+            _ = shelf.colorTag
+            _ = shelf.isPinned
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, !self.isClosing else { return }
@@ -202,7 +226,7 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func layoutDidChange() {
-        if shelf.items.isEmpty && shelf.hasHadItems {
+        if shelf.items.isEmpty && shelf.hasHadItems && !shelf.isPinned {
             dismiss()
             return
         }
@@ -303,7 +327,7 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
     private func checkEdgeHiding() {
         // Hidden shelves keep their tucked or shown state until they're back.
         guard !isUserHidden else { return }
-        guard let panel, let edge = shelf.dockedEdge, Preferences.shared.hidesDockedShelves else {
+        guard !shelf.isPinned, let panel, let edge = shelf.dockedEdge, Preferences.shared.hidesDockedShelves else {
             pointerAwaySince = nil
             if isHidden { reveal() }
             return
@@ -442,6 +466,14 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
             shelf.selectAll()
         case kVK_ANSI_W where modifiers == .command:
             dismiss()
+        case kVK_UpArrow where modifiers == .option, kVK_LeftArrow where modifiers == .option:
+            if !shelf.selection.isEmpty {
+                shelf.stepItems(shelf.selection, delta: -1)
+            }
+        case kVK_DownArrow where modifiers == .option, kVK_RightArrow where modifiers == .option:
+            if !shelf.selection.isEmpty {
+                shelf.stepItems(shelf.selection, delta: 1)
+            }
         default:
             // Typing a name selects the first matching file, as in Finder.
             guard modifiers.isSubset(of: .shift),

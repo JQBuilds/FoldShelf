@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         WatchedFolders.shared.onArrival = { [weak self] urls, folder in
             guard let self else { return }
-            let shelf = self.shelves.addArrivals(urls, fromWatchedFolder: folder.id)
+            let shelf = self.shelves.addArrivals(urls, fromWatchedFolder: folder.id, folderName: folder.name)
             folder.action.run(on: urls, sourceShelfID: shelf.id)
         }
         IntentShelves.manager = shelves

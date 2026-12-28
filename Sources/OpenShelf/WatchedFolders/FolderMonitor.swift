@@ -17,7 +17,7 @@ final class FolderMonitor {
     private nonisolated static let busyCreationDate = Date(timeIntervalSince1970: 443_779_200)
 
     let url: URL
-    /// New, finished files, in name order.
+    /// New, finished files, in chronological capture order (oldest first, deterministic tie-breaks).
     var onArrival: (([URL]) -> Void)?
     /// The folder was deleted, moved away or its disk ejected; watching stopped.
     var onUnavailable: (() -> Void)?
@@ -111,7 +111,9 @@ final class FolderMonitor {
         let ready = tracker.observe(entries, now: .now)
         self.tracker = tracker
         if !ready.isEmpty {
-            onArrival?(ready.map { url.appendingPathComponent($0) })
+            let readyURLs = ready.map { url.appendingPathComponent($0) }
+            let ordered = ShelfOrder.sortIncomingBatch(readyURLs.map { ($0, CaptureTimestampResolver.resolve(for: $0)) }).map(\.url)
+            onArrival?(ordered)
         }
         if needsRescan {
             scheduleScan(after: Self.coalesceDelay)
@@ -130,12 +132,16 @@ final class FolderMonitor {
                   let attributes = try? fileManager.attributesOfItem(atPath: directory.appendingPathComponent(name).path)
             else { return nil }
             let created = attributes[.creationDate] as? Date
+            let modified = attributes[.modificationDate] as? Date
+            let isBusy = created == busyCreationDate
             return ArrivalTracker.Entry(
                 name: name,
                 fileNumber: (attributes[.systemFileNumber] as? NSNumber)?.uint64Value,
                 size: (attributes[.size] as? NSNumber)?.int64Value ?? 0,
                 isRegularFile: attributes[.type] as? FileAttributeType == .typeRegular,
-                isBusy: created == busyCreationDate
+                isBusy: isBusy,
+                creationDate: isBusy ? nil : CaptureTimestampResolver.validFileDate(created),
+                modificationDate: CaptureTimestampResolver.validFileDate(modified)
             )
         }
     }
