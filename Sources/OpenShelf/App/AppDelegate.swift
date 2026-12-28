@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             folder.action.run(on: urls, sourceShelfID: shelf.id)
         }
         IntentShelves.manager = shelves
+        ShelfManager.active = shelves
         StorageModel.shared.beforeQuitting = { [weak self] in
             self?.shelves.stopSaving()
         }

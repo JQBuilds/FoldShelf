@@ -81,10 +81,13 @@ enum SettingsTab: String, CaseIterable, Sendable {
                 + ["typesetter \(ToolInstaller.shared.tools.pdfEngine != nil)"]
                 + OptionalTool.allCases.map { ExtraFormatsPane.layout(of: $0, tools: ToolInstaller.shared.tools) }
         case .shelves:
-            // A row per watched folder; a missing folder's row says so.
-            WatchedFolders.shared.folders.map { folder in
-                "\(folder.id) \(WatchedFolders.shared.unavailable.contains(folder.id))"
-            }
+            // Rows for shake exclusions, favorite destinations, and watched folders.
+            ["shake:\(Preferences.shared.shakeToShelfEnabled)"]
+                + Preferences.shared.shakeExcludedBundleIDs
+                + Preferences.shared.favoriteDestinations.map(\.path)
+                + WatchedFolders.shared.folders.map { folder in
+                    "\(folder.id) \(WatchedFolders.shared.unavailable.contains(folder.id))"
+                }
         case .general:
             // A row per thing OpenShelf keeps; a failed removal says why.
             StorageModel.shared.items.map(\.id) + [StorageModel.shared.failure ?? ""]

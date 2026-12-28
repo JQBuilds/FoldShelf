@@ -247,6 +247,7 @@ struct MoveConflictTests {
         try "old".write(to: w.target.appendingPathComponent("Report.pdf"), atomically: true, encoding: .utf8)
         try "old".write(to: w.target.appendingPathComponent("Other.txt"), atomically: true, encoding: .utf8)
         let shelf = Shelf()
+        shelf.setSort(mode: .addedTime, direction: .ascending)
         shelf.add([w.report, other, w.album])
         shelf.selectAll()
         let decide: FileActions.ConflictPrompt = { name, _, _ in
@@ -270,6 +271,7 @@ struct MoveConflictTests {
         try "old".write(to: existing, atomically: true, encoding: .utf8)
         // The shelf holds both the file being moved and the one it replaces.
         let shelf = Shelf()
+        shelf.setSort(mode: .addedTime, direction: .ascending)
         let keep = w.source.appendingPathComponent("Keep.txt")
         try "keep".write(to: keep, atomically: true, encoding: .utf8)
         shelf.add([existing, keep, w.report])

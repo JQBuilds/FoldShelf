@@ -39,6 +39,71 @@ enum FileActions {
         NSWorkspace.shared.open(Array(folders), withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
     }
 
+    /// Copies `urls` into `destination` without modifying or overwriting anything
+    /// (collisions get Finder-style unique numbers). Originals are never touched.
+    static func copy(_ urls: [URL], into destination: URL, fileManager: FileManager = .default) -> (copied: [URL], failures: [String]) {
+        var copied: [URL] = []
+        var failures: [String] = []
+        for url in urls {
+            let ext = url.pathExtension.isEmpty ? nil : url.pathExtension
+            let target = OutputNaming.uniqueURL(
+                in: destination,
+                baseName: url.deletingPathExtension().lastPathComponent,
+                pathExtension: ext,
+                keepsLeadingDots: true,
+                fileManager: fileManager
+            )
+            do {
+                try fileManager.copyItem(at: url, to: target)
+                copied.append(target)
+            } catch {
+                failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+        return (copied, failures)
+    }
+
+    /// Asks for a destination folder and copies `urls` there without touching originals.
+    @discardableResult
+    static func copyWithPrompt(_ urls: [URL]) -> (destination: URL, copiedCount: Int)? {
+        let panel = NSOpenPanel()
+        panel.title = urls.count == 1
+            ? L10n.tr("Copy “\(urls[0].lastPathComponent)” to…", "将“\(urls[0].lastPathComponent)”复制到…")
+            : L10n.tr("Copy \(urls.count) Files to…", "将 \(urls.count) 个文件复制到…")
+        panel.prompt = L10n.tr("Copy Here", "复制到此处")
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.directoryURL = startingFolder(for: urls)
+        NSApp.activate()
+        guard panel.runModal() == .OK, let destination = panel.url else { return nil }
+
+        let result = copy(urls, into: destination)
+        if !result.failures.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = L10n.tr("Some files couldn’t be copied", "部分文件未能复制")
+            alert.informativeText = result.failures.joined(separator: "\n")
+            alert.runModal()
+        }
+        return (destination, result.copied.count)
+    }
+
+    /// Moves `urls` directly into a chosen folder (e.g. a Favorite Destination) with conflict handling.
+    @discardableResult
+    static func moveDirectly(_ urls: [URL], into destination: URL) -> (destination: URL, movedCount: Int, moves: [URL: URL]) {
+        let result = move(urls, into: destination, onConflict: askAboutConflict)
+        rememberFolder(destination, afterMoving: result.moves.count)
+        if !result.failures.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = result.failures.count == 1
+                ? L10n.tr("A file couldn’t be moved", "1 个文件未能移动")
+                : L10n.tr("\(result.failures.count) files couldn’t be moved", "\(result.failures.count) 个文件未能移动")
+            alert.informativeText = result.failures.joined(separator: "\n")
+            alert.runModal()
+        }
+        return (destination, result.moves.count, result.moves)
+    }
+
     /// Asks for a destination folder, then moves the files into it, asking what to
     /// do about each name already taken there (see `move(_:into:onConflict:trash:)`).
     /// Returns where files went and how many moved, or nil when cancelled.

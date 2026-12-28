@@ -6,6 +6,9 @@ import Observation
 @MainActor
 @Observable
 final class ShelfManager {
+    /// Active app-level shelf manager for menu actions (e.g. relocate / ordered staging).
+    static weak var active: ShelfManager?
+
     private static let maxRecentlyClosed = 15
 
     /// Ordered from least to most recently used.

@@ -11,13 +11,21 @@ struct GeneralSettingsPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Open at login", isOn: $opensAtLogin)
+                Toggle(L10n.tr("Open at login", "登录时自动打开"), isOn: $opensAtLogin)
                     .onChange(of: opensAtLogin) { _, enabled in
                         setOpensAtLogin(enabled)
                     }
-                Toggle("Show in menu bar", isOn: $preferences.showsMenuBarIcon)
+                Toggle(L10n.tr("Show in menu bar", "在菜单栏显示图标"), isOn: $preferences.showsMenuBarIcon)
+                Picker(L10n.tr("Language", "界面语言"), selection: $preferences.language) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Text(L10n.languageTitle(lang)).tag(lang)
+                    }
+                }
             } footer: {
-                Text("Menu bar icon hidden or out of sight, behind the notch or in the menu bar's overflow? Open OpenShelf again from Finder or Spotlight to come back here, or press the wheel shortcut twice with no files selected.")
+                Text(L10n.tr(
+                    "Menu bar icon hidden or out of sight, behind the notch or in the menu bar's overflow? Open OpenShelf again from Finder or Spotlight to come back here, or press the wheel shortcut twice with no files selected.",
+                    "如果菜单栏图标被隐藏或被刘海遮挡，可从 Finder 或 Spotlight 重新打开 OpenShelf，或在未选中文件时连按两次轮盘快捷键打开设置。"
+                ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -72,13 +80,19 @@ struct WheelsSettingsPane: View {
             }
 
             Section {
-                LabeledContent("Open a wheel for selected files") {
-                    ShortcutRecorder(combo: $preferences.openWheelShortcut)
+                LabeledContent(L10n.tr("Open a wheel for selected files", "为选中文件打开轮盘")) {
+                    ShortcutRecorder(combo: $preferences.openWheelShortcut, slot: .openWheel, defaultCombo: .defaultOpenWheel)
+                }
+                LabeledContent(L10n.tr("New empty shelf", "新建空暂存栏")) {
+                    ShortcutRecorder(combo: $preferences.newShelfShortcut, slot: .newShelf, defaultCombo: nil)
                 }
             } header: {
-                Text("Without dragging")
+                Text(L10n.tr("Without dragging", "非拖拽快捷入口"))
             } footer: {
-                Text("Select files in Finder or on a shelf and press the shortcut. Arrows choose, Return runs, Tab switches wheels, Esc closes. Hold Command to see number shortcuts.")
+                Text(L10n.tr(
+                    "Select files in Finder or on a shelf and press the shortcut. Arrows choose, Return runs, Tab switches wheels, Esc closes. Hold Command to see number shortcuts.",
+                    "在 Finder 或暂存栏中选中文件后按快捷键即可打开轮盘；方向键选择，Return 执行，Tab 切换轮盘，Esc 关闭。"
+                ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -165,22 +179,155 @@ struct ShelvesSettingsPane: View {
     @Bindable private var preferences = Preferences.shared
 
     var body: some View {
+        let _ = preferences.language
         Form {
             Section {
-                Toggle("Remove files from a shelf after dragging them out", isOn: $preferences.removeAfterDragOut)
-                Toggle("Restore shelves when OpenShelf opens", isOn: $preferences.restoresShelves)
-                Toggle("Hide docked shelves to the screen edge", isOn: $preferences.hidesDockedShelves)
+                Toggle(L10n.tr("Remove files from a shelf after dragging them out", "文件拖出暂存栏后自动移除"), isOn: $preferences.removeAfterDragOut)
+                Toggle(L10n.tr("Restore shelves when OpenShelf opens", "启动时恢复上次打开的暂存栏"), isOn: $preferences.restoresShelves)
+                Toggle(L10n.tr("Hide docked shelves to the screen edge", "停靠边缘的暂存栏自动收起为标签"), isOn: $preferences.hidesDockedShelves)
+                Toggle(L10n.tr("Add conversion and tool results back to the shelf", "将 Convert / Tools 处理结果自动加回原暂存栏"), isOn: $preferences.addsConversionResultsToShelf)
             }
+
             Section {
-                Toggle("Add conversion and tool results back to the shelf", isOn: $preferences.addsConversionResultsToShelf)
+                Toggle(L10n.tr("Shake cursor while dragging to open a shelf", "拖拽文件时摇晃指针唤出暂存栏"), isOn: $preferences.shakeToShelfEnabled)
+                if preferences.shakeToShelfEnabled {
+                    Picker(L10n.tr("Shake sensitivity", "摇晃灵敏度"), selection: $preferences.shakeSensitivity) {
+                        ForEach(ShakeSensitivity.allCases, id: \.self) { level in
+                            Text(L10n.shakeSensitivityTitle(level)).tag(level)
+                        }
+                    }
+                    ShakeExcludedAppsRow(preferences: preferences)
+                }
+                Picker(L10n.tr("Drop onto menu bar icon", "拖放文件到菜单栏图标"), selection: $preferences.menuBarDropBehavior) {
+                    ForEach(MenuBarDropBehavior.allCases, id: \.self) { behavior in
+                        Text(L10n.menuBarDropBehaviorTitle(behavior)).tag(behavior)
+                    }
+                }
+            } header: {
+                Text(L10n.tr("Quick Capture", "高效暂存入口"))
             } footer: {
-                Text("When a file on a shelf is converted or edited with the Tools wheel, the result is added to that shelf too. Files dragged in from elsewhere aren't affected.")
+                Text(L10n.tr(
+                    "Hold Option while dropping onto the menu bar icon to switch between adding to the recent shelf and creating a new shelf. Existing modifier-key wheels remain unchanged.",
+                    "拖放到菜单栏图标时按住 Option 可临时切换「加入最近栏 / 新建栏」；原有修饰键轮盘完全保留。"
+                ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            FavoriteDestinationsSection(preferences: preferences)
             WatchedFoldersSection(watched: .shared)
         }
         .settingsPane()
+    }
+}
+
+/// Manages apps excluded from shake-while-dragging.
+private struct ShakeExcludedAppsRow: View {
+    @Bindable var preferences: Preferences
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(L10n.tr("Excluded apps", "排除应用"))
+                Spacer()
+                Button(L10n.tr("Add App…", "添加应用…"), action: chooseApp)
+            }
+            if !preferences.shakeExcludedBundleIDs.isEmpty {
+                ForEach(preferences.shakeExcludedBundleIDs, id: \.self) { bundleID in
+                    HStack {
+                        Text(displayName(for: bundleID))
+                            .font(.caption)
+                            .lineLimit(1)
+                        Text(bundleID)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        Button {
+                            preferences.removeShakeExcludedBundleID(bundleID)
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .help(L10n.tr("Remove", "移除"))
+                    }
+                }
+            }
+        }
+    }
+
+    private func chooseApp() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        panel.prompt = L10n.tr("Exclude", "排除")
+        panel.message = L10n.tr("Choose apps where shaking while dragging should not open a shelf.", "选择不触发「拖拽摇晃唤出暂存栏」的应用。")
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls {
+            if let bundleID = Bundle(url: url)?.bundleIdentifier {
+                preferences.addShakeExcludedBundleID(bundleID)
+            }
+        }
+    }
+
+    private func displayName(for bundleID: String) -> String {
+        if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            return FileManager.default.displayName(atPath: appURL.path)
+        }
+        return bundleID
+    }
+}
+
+/// Favorite destination folders shown in shelf right-click Copy to… / Move to… menus.
+private struct FavoriteDestinationsSection: View {
+    @Bindable var preferences: Preferences
+
+    var body: some View {
+        Section {
+            ForEach(preferences.favoriteDestinations) { fav in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(fav.name)
+                        Text(fav.path)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    Spacer()
+                    Button {
+                        preferences.removeFavoriteDestination(fav.id)
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .help(L10n.tr("Remove", "移除"))
+                }
+            }
+            Button(L10n.tr("Add Destination Folder…", "添加常用目录…"), action: chooseFolder)
+                .help(L10n.tr(
+                    "Available in any shelf item's Copy to… and Move to… context menus.",
+                    "添加后会出现在暂存栏右键菜单的「复制到…」与「移动到…」中。"
+                ))
+        } header: {
+            Text(L10n.tr("Favorite Destinations", "常用目标目录"))
+        }
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.prompt = L10n.tr("Add", "添加")
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls {
+            preferences.addFavoriteDestination(url)
+        }
     }
 }
 
@@ -398,6 +545,8 @@ private struct TriggerPicker: View {
 /// Records a global shortcut: click, then press a key with ⌃, ⌥ or ⌘.
 private struct ShortcutRecorder: View {
     @Binding var combo: KeyCombo?
+    var slot: GlobalHotKey.Slot = .openWheel
+    var defaultCombo: KeyCombo? = .defaultOpenWheel
     @State private var isRecording = false
     @State private var monitor: Any?
     @State private var problem: String?
@@ -405,16 +554,16 @@ private struct ShortcutRecorder: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             HStack(spacing: 6) {
-                Button(isRecording ? "Type a shortcut…" : (combo?.displayString ?? "Off")) {
+                Button(isRecording ? L10n.tr("Type a shortcut…", "请按下快捷键…") : (combo?.displayString ?? L10n.tr("Off", "关闭"))) {
                     isRecording ? stopRecording() : startRecording()
                 }
-                .help("Click, then press a key together with ⌃, ⌥ or ⌘. Esc cancels.")
+                .help(L10n.tr("Click, then press a key together with ⌃, ⌥ or ⌘. Esc cancels.", "点击后按下 ⌃、⌥ 或 ⌘ 组合键，按 Esc 取消。"))
                 .accessibilityLabel(isRecording ? "Recording shortcut" : "Shortcut \(combo?.displayString ?? "off")")
-                if combo != .defaultOpenWheel {
-                    Button("Default") { apply(.defaultOpenWheel) }
+                if let defaultCombo, combo != defaultCombo {
+                    Button(L10n.tr("Default", "恢复默认")) { apply(defaultCombo) }
                 }
                 if combo != nil {
-                    Button("Turn Off") { apply(nil) }
+                    Button(L10n.tr("Turn Off", "关闭")) { apply(nil) }
                 }
             }
             if let problem {
@@ -430,7 +579,7 @@ private struct ShortcutRecorder: View {
         problem = nil
         isRecording = true
         // Pause the live shortcut so pressing it here records it instead.
-        GlobalHotKey.shared.register(nil)
+        GlobalHotKey.shared.register(nil, for: slot)
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             MainActor.assumeIsolated {
                 if Int(event.keyCode) == kVK_Escape {
@@ -442,7 +591,7 @@ private struct ShortcutRecorder: View {
                     apply(candidate)
                     stopRecording()
                 } else {
-                    problem = "Include ⌃, ⌥ or ⌘ in the shortcut."
+                    problem = L10n.tr("Include ⌃, ⌥ or ⌘ in the shortcut.", "快捷键需包含 ⌃、⌥ 或 ⌘。")
                 }
             }
             return nil
@@ -455,13 +604,13 @@ private struct ShortcutRecorder: View {
         }
         monitor = nil
         isRecording = false
-        if !GlobalHotKey.shared.register(combo) {
-            problem = "Another app already uses that shortcut."
+        if !GlobalHotKey.shared.register(combo, for: slot) {
+            problem = L10n.tr("Another app already uses that shortcut.", "该快捷键已被其他应用占用。")
         }
     }
 
     private func apply(_ newCombo: KeyCombo?) {
         combo = newCombo
-        problem = GlobalHotKey.shared.register(newCombo) ? nil : "Another app already uses that shortcut."
+        problem = GlobalHotKey.shared.register(newCombo, for: slot) ? nil : L10n.tr("Another app already uses that shortcut.", "该快捷键已被其他应用占用。")
     }
 }

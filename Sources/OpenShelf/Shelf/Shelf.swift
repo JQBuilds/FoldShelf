@@ -48,6 +48,36 @@ final class Shelf: Identifiable {
     var watchedFolderName: String?
     /// True while a shelf was summoned via shake-while-dragging and has not yet received any files.
     @ObservationIgnored var isTransientShakeShelf = false
+    /// Active in-shelf drag-to-reorder insertion target, if dragging items within this shelf.
+    struct ReorderInsertion: Equatable {
+        var itemID: ShelfItem.ID
+        var after: Bool
+    }
+
+    /// Live insertion indicator while reordering items inside an expanded shelf.
+    var reorderInsertion: ReorderInsertion?
+    /// Tracks whether the current drag ended as an internal reorder (so `didDragOut` won't remove items).
+    @ObservationIgnored var didPerformInternalReorder = false
+    /// Item frames in top-left window coordinates for hit-testing in-shelf drag reorder.
+    @ObservationIgnored var itemWindowFrames: [ShelfItem.ID: CGRect] = [:]
+
+    /// Computes the nearest reorder insertion point for a window-space top-left point.
+    func reorderTarget(at windowPoint: CGPoint, excluding draggedIDs: Set<ShelfItem.ID>) -> ReorderInsertion? {
+        let candidates = items.compactMap { item -> (ShelfItem.ID, CGRect)? in
+            guard !draggedIDs.contains(item.id), let frame = itemWindowFrames[item.id] else { return nil }
+            return (item.id, frame)
+        }
+        guard !candidates.isEmpty else { return nil }
+        let nearest = candidates.min { lhs, rhs in
+            let dl = hypot(windowPoint.x - lhs.1.midX, windowPoint.y - lhs.1.midY)
+            let dr = hypot(windowPoint.x - rhs.1.midX, windowPoint.y - rhs.1.midY)
+            return dl < dr
+        }
+        guard let (id, frame) = nearest else { return nil }
+        let after = (viewMode == .list) ? (windowPoint.y > frame.midY) : (windowPoint.x > frame.midX)
+        return ReorderInsertion(itemID: id, after: after)
+    }
+
     /// An item the expanded view should scroll into view, e.g. after type-select.
     var scrollTarget: ShelfItem.ID?
     /// Whether files are being dragged over the shelf, for the drop highlight.
@@ -75,7 +105,7 @@ final class Shelf: Identifiable {
         }
         guard !candidates.isEmpty else { return }
 
-        let orderedBatch = ShelfOrder.sortIncomingBatch(candidates)
+        let orderedBatch = (sortMode == .captureTime) ? ShelfOrder.sortIncomingBatch(candidates) : candidates
         let baseManualOrder = (items.map(\.manualOrder).max() ?? -1) + 1
         for (offset, entry) in orderedBatch.enumerated() {
             let seq = nextAddedSequence
@@ -292,8 +322,13 @@ final class Shelf: Identifiable {
     }
 
     /// Cleans up after files were dragged off the shelf: drops items whose file was
-    /// moved away, and optionally every dragged item.
+    /// moved away, and optionally every dragged item. Skips removal when the drag
+    /// was an internal reorder inside this same shelf.
     func didDragOut(_ dragged: [ShelfItem], operation: NSDragOperation, removeDragged: Bool) {
+        if didPerformInternalReorder {
+            didPerformInternalReorder = false
+            return
+        }
         guard !operation.isEmpty else { return }
         if removeDragged {
             remove(Set(dragged.map(\.id)))
