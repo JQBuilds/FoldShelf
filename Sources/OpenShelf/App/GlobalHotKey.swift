@@ -100,48 +100,83 @@ struct KeyCombo: Equatable, Codable, Sendable {
     }
 }
 
-/// One system-wide shortcut, registered with Carbon's hot-key API, which needs
-/// no Accessibility or Input Monitoring permission.
+/// System-wide shortcuts registered with Carbon's hot-key API (no Accessibility
+/// or Input Monitoring permission required).
 @MainActor
 final class GlobalHotKey {
+    enum Slot: UInt32, CaseIterable, Sendable {
+        case openWheel = 1
+        case newShelf = 2
+    }
+
     static let shared = GlobalHotKey()
 
     var onPress: (() -> Void)?
+    var onNewShelfPress: (() -> Void)?
 
-    private var hotKeyRef: EventHotKeyRef?
+    private var hotKeyRefs: [Slot: EventHotKeyRef] = [:]
     private var handlerRef: EventHandlerRef?
     private static let signature: OSType = 0x4F53_484B  // "OSHK"
 
-    /// Replaces the registered shortcut; nil turns it off. Returns false when
-    /// macOS refuses the combination (usually because another app owns it).
+    /// Replaces the open-wheel global shortcut; nil turns it off.
     @discardableResult
     func register(_ combo: KeyCombo?) -> Bool {
-        unregister()
+        register(combo, for: .openWheel)
+    }
+
+    /// Replaces the shortcut for `slot`; nil turns it off. Returns false when
+    /// macOS refuses the combination (usually because another app owns it).
+    @discardableResult
+    func register(_ combo: KeyCombo?, for slot: Slot) -> Bool {
+        unregister(slot)
         guard let combo, combo.isValid else { return combo == nil }
         installHandlerIfNeeded()
-        let id = EventHotKeyID(signature: Self.signature, id: 1)
-        let status = RegisterEventHotKey(combo.keyCode, combo.carbonModifiers, id, GetApplicationEventTarget(), 0, &hotKeyRef)
+        var ref: EventHotKeyRef?
+        let id = EventHotKeyID(signature: Self.signature, id: slot.rawValue)
+        let status = RegisterEventHotKey(combo.keyCode, combo.carbonModifiers, id, GetApplicationEventTarget(), 0, &ref)
         if status != noErr {
-            hotKeyRef = nil
             return false
+        }
+        if let ref {
+            hotKeyRefs[slot] = ref
         }
         return true
     }
 
-    private func unregister() {
-        if let hotKeyRef {
-            UnregisterEventHotKey(hotKeyRef)
+    private func unregister(_ slot: Slot) {
+        if let ref = hotKeyRefs.removeValue(forKey: slot) {
+            UnregisterEventHotKey(ref)
         }
-        hotKeyRef = nil
+    }
+
+    private func handleEvent(_ event: EventRef?) {
+        var hotKeyID = EventHotKeyID()
+        let status = GetEventParameter(
+            event,
+            EventParamName(kEventParamDirectObject),
+            EventParamType(typeEventHotKeyID),
+            nil,
+            MemoryLayout<EventHotKeyID>.size,
+            nil,
+            &hotKeyID
+        )
+        if status == noErr, let slot = Slot(rawValue: hotKeyID.id) {
+            switch slot {
+            case .openWheel: onPress?()
+            case .newShelf: onNewShelfPress?()
+            }
+        } else {
+            onPress?()
+        }
     }
 
     private func installHandlerIfNeeded() {
         guard handlerRef == nil else { return }
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
             // Carbon delivers hot-key events on the main thread.
             MainActor.assumeIsolated {
-                GlobalHotKey.shared.onPress?()
+                GlobalHotKey.shared.handleEvent(event)
             }
             return noErr
         }, 1, &spec, nil, &handlerRef)

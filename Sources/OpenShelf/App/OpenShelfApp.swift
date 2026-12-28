@@ -1,55 +1,41 @@
-import SwiftUI
+import AppKit
 
 @main
-struct OpenShelfApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @Bindable private var preferences = Preferences.shared
-
-    var body: some Scene {
-        MenuBarExtra(isInserted: $preferences.showsMenuBarIcon) {
-            if let version = Updater.shared.availableVersion {
-                Button {
-                    Updater.shared.checkForUpdates()
-                } label: {
-                    Label("Update to Version \(version)…", systemImage: "arrow.down.circle.fill")
-                }
-                Divider()
-            }
-            Button("New Shelf") { appDelegate.shelves.newShelf() }
-                .keyboardShortcut("n")
-            Button(appDelegate.shelves.areHidden ? "Show Shelves" : "Hide Shelves") { appDelegate.shelves.toggleHidden() }
-                .disabled(!appDelegate.shelves.hasShelves)
-            Button("Close All Shelves") { appDelegate.shelves.closeAll() }
-                .disabled(!appDelegate.shelves.hasShelves)
-            if appDelegate.shelves.hasShelves {
-                Section("Open Shelves") {
-                    ForEach(appDelegate.shelves.openShelves) { shelf in
-                        Button(shelf.summary) { appDelegate.shelves.show(shelf) }
-                    }
-                }
-            }
-            Divider()
-            openWheelButton
-            Button("Take the Tour…") { TourWindowController.present() }
-            Button("Settings…") { SettingsWindowController.shared.show() }
-                .keyboardShortcut(",")
-            Button("Check for Updates…") { Updater.shared.checkForUpdates() }
-            Button("About OpenShelf") { AboutPanel.show() }
-            Divider()
-            Button("Quit OpenShelf") { NSApp.terminate(nil) }
-                .keyboardShortcut("q")
-        } label: {
-            Image(nsImage: Updater.shared.availableVersion == nil ? MenuBarIcon.image : MenuBarIcon.updateAvailableImage)
+@MainActor
+enum OpenShelfApp {
+    static func main() {
+        let app = NSApplication.shared
+        installStandardEditMenu(on: app)
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) {
+            app.run()
         }
     }
 
-    /// Shows the global shortcut next to the item when it can be expressed.
-    @ViewBuilder private var openWheelButton: some View {
-        let button = Button("Open Wheel for Selection") { appDelegate.openWheelForSelection() }
-        if let combo = Preferences.shared.openWheelShortcut, let key = combo.keyEquivalent {
-            button.keyboardShortcut(key, modifiers: combo.eventModifiers)
-        } else {
-            button
-        }
+    /// Provides standard Edit shortcuts (⌘Z, ⌘X, ⌘C, ⌘V, ⌘A, ⌘W) for text fields in
+    /// Settings and shelf title renaming without showing a Dock icon.
+    private static func installStandardEditMenu(on app: NSApplication) {
+        let mainMenu = NSMenu()
+
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        mainMenu.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = editMenu
+        mainMenu.addItem(editItem)
+
+        app.mainMenu = mainMenu
     }
 }

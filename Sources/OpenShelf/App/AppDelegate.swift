@@ -5,6 +5,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let shelves = ShelfManager()
     private let wheel = WheelController()
     private let dragMonitor = DragMonitor(preferences: .shared)
+    private var statusBar: StatusBarController?
+    private var transientShakeCleanupTask: Task<Void, Never>?
     private var hasShownMoreFormatsHint = false
     private var emptyShortcutPresses = RepeatedEmptyPress()
 
@@ -40,13 +42,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GlobalHotKey.shared.onPress = { [weak self] in
             self?.openWheelForSelection()
         }
-        GlobalHotKey.shared.register(Preferences.shared.openWheelShortcut)
+        GlobalHotKey.shared.onNewShelfPress = { [weak self] in
+            self?.shelves.newShelf()
+        }
+        GlobalHotKey.shared.register(Preferences.shared.openWheelShortcut, for: .openWheel)
+        GlobalHotKey.shared.register(Preferences.shared.newShelfShortcut, for: .newShelf)
         dragMonitor.onTrigger = { [weak self] kind, location, urls in
+            self?.shelves.dismissEmptyTransientShakeShelves()
             self?.showWheel(kind, at: location, for: urls)
+        }
+        dragMonitor.onShake = { [weak self] location, _ in
+            self?.handleShakeWhileDragging(at: location)
         }
         dragMonitor.onDragEnded = { [weak self] in
             self?.wheel.dragDidEnd()
             PromisedFiles.shared.dragDidEnd()
+            self?.scheduleTransientShakeCleanup()
         }
         dragMonitor.onStep = { [weak self] direction in
             self?.wheel.step(direction)
@@ -58,6 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.wheel.confirmHighlighted(with: urls) ?? false
         }
         wheel.prepare()
+        statusBar = StatusBarController(shelves: shelves, preferences: .shared) { [weak self] in
+            self?.openWheelForSelection()
+        }
         // Detecting tools also starts learning ffmpeg's encoders in the
         // background, so the first wheel knows whether to offer WebP.
         _ = ExternalTools.current
@@ -135,6 +149,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if outcome == .notPermitted, let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
             NSWorkspace.shared.open(url)
+        }
+    }
+
+    private func handleShakeWhileDragging(at location: NSPoint) {
+        guard !shelves.hasVisibleShelf(containing: location) else { return }
+        transientShakeCleanupTask?.cancel()
+        shelves.newShelf(with: [], near: location, isTransientShake: true)
+    }
+
+    private func scheduleTransientShakeCleanup() {
+        transientShakeCleanupTask?.cancel()
+        transientShakeCleanupTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(650))
+            guard !Task.isCancelled else { return }
+            self?.shelves.dismissEmptyTransientShakeShelves()
         }
     }
 

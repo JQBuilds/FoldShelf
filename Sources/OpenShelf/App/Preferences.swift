@@ -13,9 +13,16 @@ final class Preferences {
         static let hidesDockedShelves = "hidesDockedShelves"
         static let addsConversionResultsToShelf = "addsConversionResultsToShelf"
         static let openWheelShortcut = "openWheelShortcut"
+        static let newShelfShortcut = "newShelfShortcut"
         static let output = "outputSettings"
         static let showsMenuBarIcon = "showsMenuBarIcon"
         static let hiddenWheelFormats = "hiddenConvertWheelFormats"
+        static let shakeToShelfEnabled = "shakeToShelfEnabled"
+        static let shakeSensitivity = "shakeSensitivity"
+        static let shakeExcludedBundleIDs = "shakeExcludedBundleIDs"
+        static let menuBarDropBehavior = "menuBarDropBehavior"
+        static let appLanguage = "appLanguage"
+        static let favoriteDestinations = "favoriteDestinations"
 
         static func trigger(_ kind: WheelKind) -> String {
             switch kind {
@@ -57,10 +64,49 @@ final class Preferences {
         didSet { defaults.set(Self.encode(openWheelShortcut), forKey: Key.openWheelShortcut) }
     }
 
+    /// Optional global shortcut that creates a new empty shelf; nil is off (⌘N in menu always works).
+    var newShelfShortcut: KeyCombo? {
+        didSet { defaults.set(Self.encodeOptional(newShelfShortcut), forKey: Key.newShelfShortcut) }
+    }
+
     /// Show OpenShelf's icon in the menu bar. With it hidden, Settings is
     /// reached by opening OpenShelf again from Finder or Spotlight.
     var showsMenuBarIcon: Bool {
         didSet { defaults.set(showsMenuBarIcon, forKey: Key.showsMenuBarIcon) }
+    }
+
+    /// Whether shaking the cursor while dragging files opens a drop-ready shelf.
+    var shakeToShelfEnabled: Bool {
+        didSet { defaults.set(shakeToShelfEnabled, forKey: Key.shakeToShelfEnabled) }
+    }
+
+    /// Sensitivity preset for shake-while-dragging detection.
+    var shakeSensitivity: ShakeSensitivity {
+        didSet { defaults.set(shakeSensitivity.rawValue, forKey: Key.shakeSensitivity) }
+    }
+
+    /// Bundle identifiers of apps where shake-while-dragging is suppressed.
+    var shakeExcludedBundleIDs: [String] {
+        didSet { defaults.set(shakeExcludedBundleIDs, forKey: Key.shakeExcludedBundleIDs) }
+    }
+
+    /// Default action when files are dragged onto the menu-bar icon.
+    var menuBarDropBehavior: MenuBarDropBehavior {
+        didSet { defaults.set(menuBarDropBehavior.rawValue, forKey: Key.menuBarDropBehavior) }
+    }
+
+    /// UI language override (System / Simplified Chinese / English).
+    var language: AppLanguage {
+        didSet { defaults.set(language.rawValue, forKey: Key.appLanguage) }
+    }
+
+    /// User-configured favorite destination folders for quick Copy/Move from shelves.
+    var favoriteDestinations: [FavoriteDestination] {
+        didSet {
+            if let data = try? JSONEncoder().encode(favoriteDestinations) {
+                defaults.set(data, forKey: Key.favoriteDestinations)
+            }
+        }
     }
 
     /// How the Convert wheel encodes what it writes (Settings → Output).
@@ -87,9 +133,57 @@ final class Preferences {
         hidesDockedShelves = defaults.object(forKey: Key.hidesDockedShelves) as? Bool ?? true
         addsConversionResultsToShelf = defaults.object(forKey: Key.addsConversionResultsToShelf) as? Bool ?? true
         openWheelShortcut = Self.decode(defaults.string(forKey: Key.openWheelShortcut))
+        newShelfShortcut = Self.decodeOptional(defaults.string(forKey: Key.newShelfShortcut))
         output = OutputSettings.decode(defaults.string(forKey: Key.output))
         hiddenWheelFormats = HiddenWheelFormats.decode(defaults.string(forKey: Key.hiddenWheelFormats))
         showsMenuBarIcon = defaults.object(forKey: Key.showsMenuBarIcon) as? Bool ?? true
+        shakeToShelfEnabled = defaults.object(forKey: Key.shakeToShelfEnabled) as? Bool ?? true
+        shakeSensitivity = defaults.string(forKey: Key.shakeSensitivity).flatMap(ShakeSensitivity.init(rawValue:)) ?? .medium
+        shakeExcludedBundleIDs = defaults.stringArray(forKey: Key.shakeExcludedBundleIDs) ?? []
+        menuBarDropBehavior = defaults.string(forKey: Key.menuBarDropBehavior).flatMap(MenuBarDropBehavior.init(rawValue:)) ?? .addToRecentOrNew
+        language = defaults.string(forKey: Key.appLanguage).flatMap(AppLanguage.init(rawValue:)) ?? .system
+        if let data = defaults.data(forKey: Key.favoriteDestinations),
+           let decoded = try? JSONDecoder().decode([FavoriteDestination].self, from: data) {
+            favoriteDestinations = decoded
+        } else {
+            favoriteDestinations = []
+        }
+    }
+
+    /// Stored as JSON, or "off" when an optional shortcut is turned off.
+    nonisolated static func encodeOptional(_ combo: KeyCombo?) -> String {
+        encode(combo)
+    }
+
+    /// Optional shortcut defaults to off (`nil`) when unset or unreadable.
+    nonisolated static func decodeOptional(_ stored: String?) -> KeyCombo? {
+        guard let stored, stored != "off",
+              let combo = try? JSONDecoder().decode(KeyCombo.self, from: Data(stored.utf8)),
+              combo.isValid
+        else { return nil }
+        return combo
+    }
+
+    func addShakeExcludedBundleID(_ bundleID: String) {
+        let cleaned = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty,
+              !ShakeExclusionMatcher.isExcluded(frontmostBundleID: cleaned, excludedBundleIDs: shakeExcludedBundleIDs)
+        else { return }
+        shakeExcludedBundleIDs.append(cleaned)
+    }
+
+    func removeShakeExcludedBundleID(_ bundleID: String) {
+        shakeExcludedBundleIDs.removeAll { $0.caseInsensitiveCompare(bundleID) == .orderedSame }
+    }
+
+    func addFavoriteDestination(_ url: URL) {
+        let standardized = url.standardizedFileURL.path
+        guard !favoriteDestinations.contains(where: { $0.path == standardized }) else { return }
+        favoriteDestinations.append(FavoriteDestination(url: url))
+    }
+
+    func removeFavoriteDestination(_ id: FavoriteDestination.ID) {
+        favoriteDestinations.removeAll { $0.id == id }
     }
 
     /// Stored as JSON, or "off" when the shortcut is turned off.

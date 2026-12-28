@@ -23,7 +23,9 @@ final class DragMonitor {
     /// Called with the wheel to show, the pointer location in screen coordinates
     /// and the files being dragged.
     var onTrigger: ((WheelKind, NSPoint, [URL]) -> Void)?
-    /// Called when the primary button is released or Esc is pressed after a trigger.
+    /// Called when the user shakes the pointer while dragging files (without an open wheel).
+    var onShake: ((NSPoint, [URL]) -> Void)?
+    /// Called when the primary button is released or Esc is pressed after a trigger or shake.
     var onDragEnded: (() -> Void)?
     /// Called when an arrow key moves the open wheel's highlight.
     var onStep: ((WheelStepDirection) -> Void)?
@@ -47,6 +49,8 @@ final class DragMonitor {
     private var changeCountBeforeDrag = 0
     private var activeWheel: WheelKind?
     private var chord = ModifierChord(settleDelay: DragMonitor.settleDelay)
+    private var shakeDetector = ShakeDetector()
+    private var didShakeTriggerThisDrag = false
     private var clockwiseKey = KeyRepeat()
     private var counterClockwiseKey = KeyRepeat()
     private var wasReturnDown = false
@@ -191,7 +195,7 @@ final class DragMonitor {
     private func poll() -> Bool {
         defer { keysPressedSinceLastPoll.removeAll() }
         guard NSEvent.pressedMouseButtons & 1 == 1 else {
-            if activeWheel != nil { onDragEnded?() }
+            if activeWheel != nil || didShakeTriggerThisDrag { onDragEnded?() }
             return false
         }
         guard isDraggingFiles else {
@@ -222,6 +226,24 @@ final class DragMonitor {
             activeWheel = wheel
             ownsWheelKeys = true
             onTrigger?(wheel, NSEvent.mouseLocation, draggedFileURLs)
+            return true
+        }
+
+        // Optional shake-while-dragging trigger: never interferes with modifier wheels,
+        // ignores drags originating from an existing shelf, and respects excluded apps.
+        if activeWheel == nil,
+           !didShakeTriggerThisDrag,
+           preferences.shakeToShelfEnabled,
+           Shelf.activeDragSource == nil {
+            let frontmostID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            if !ShakeExclusionMatcher.isExcluded(frontmostBundleID: frontmostID, excludedBundleIDs: preferences.shakeExcludedBundleIDs) {
+                shakeDetector.sensitivity = preferences.shakeSensitivity
+                let location = NSEvent.mouseLocation
+                if shakeDetector.update(point: location, at: .now) {
+                    didShakeTriggerThisDrag = true
+                    onShake?(location, draggedFileURLs)
+                }
+            }
         }
         return true
     }
@@ -289,6 +311,8 @@ final class DragMonitor {
     private func resetDrag() {
         activeWheel = nil
         chord = ModifierChord(settleDelay: Self.settleDelay)
+        shakeDetector.reset()
+        didShakeTriggerThisDrag = false
         clockwiseKey = KeyRepeat()
         counterClockwiseKey = KeyRepeat()
         wasReturnDown = false
