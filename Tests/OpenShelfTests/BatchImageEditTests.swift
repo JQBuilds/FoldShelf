@@ -96,14 +96,14 @@ struct BatchImageEditTests {
         #expect(outcome.saved.map { fileType(of: $0) } == [.png, .png])
     }
 
-    @Test func removeBackgroundCountsImagesWithNoSubject() throws {
+    @Test func removeBackgroundCountsImagesWithNoSubject() async throws {
         let directory = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let images = try ["a.png", "b.jpg"].map {
             try writeImage(width: 256, height: 256, named: $0, type: $0.hasSuffix("jpg") ? .jpeg : .png, in: directory)
         }
 
-        let outcome = try BackgroundRemover.run(images)
+        let outcome = try await VisionExecutor.run { try BackgroundRemover.run(images) }
         #expect(outcome.saved.isEmpty)
         #expect(outcome.unchanged == 2)
         #expect(outcome.title == "Nothing saved")

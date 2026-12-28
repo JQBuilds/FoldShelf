@@ -4,7 +4,7 @@ import Foundation
 /// change (an image already smaller than the target, a file with no metadata to
 /// remove) are left alone, and the confirmation says so: "1 resized · 2 already
 /// smaller".
-struct SaveOutcome: Equatable {
+struct SaveOutcome: Equatable, Sendable {
     /// Files written, in order.
     var saved: [URL]
     /// Files left alone because saving them would change nothing.

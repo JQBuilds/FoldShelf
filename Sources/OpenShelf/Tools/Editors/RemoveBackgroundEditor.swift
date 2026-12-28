@@ -191,7 +191,7 @@ struct RemoveBackgroundEditor: View {
         errorMessage = nil
         let shown = index
         let source = image.cgImage
-        let outcome = await Task.detached { Result { try BackgroundRemover.removeBackground(from: source) } }.value
+        let outcome = await VisionExecutor.run { Result { try BackgroundRemover.removeBackground(from: source) } }
         if case .failure(BackgroundRemovalError.noSubject) = outcome {
             subjects[shown] = false
         } else if case .success = outcome {
@@ -219,16 +219,14 @@ struct RemoveBackgroundEditor: View {
         }
         isSaving = true
         let images = images
-        Task.detached {
-            let result = Result { try BackgroundRemover.run(images) }
-            await MainActor.run {
-                isSaving = false
-                switch result {
-                case .success(let outcome):
-                    actions.finished(outcome)
-                case .failure(let error):
-                    actions.failed(error)
-                }
+        Task {
+            let result = await VisionExecutor.run { Result { try BackgroundRemover.run(images) } }
+            isSaving = false
+            switch result {
+            case .success(let outcome):
+                actions.finished(outcome)
+            case .failure(let error):
+                actions.failed(error)
             }
         }
     }

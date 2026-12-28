@@ -126,7 +126,7 @@ struct VideoGeometryTests {
 }
 
 struct BackgroundRemovalTests {
-    @Test func plainImageHasNoSubject() throws {
+    @Test func plainImageHasNoSubject() async throws {
         let context = try #require(CGContext(
             data: nil, width: 256, height: 256, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
@@ -134,6 +134,8 @@ struct BackgroundRemovalTests {
         context.setFillColor(CGColor(gray: 0.5, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: 256, height: 256))
         let image = try #require(context.makeImage())
-        #expect(throws: BackgroundRemovalError.noSubject) { try BackgroundRemover.removeBackground(from: image) }
+        await #expect(throws: BackgroundRemovalError.noSubject) {
+            try await VisionExecutor.run { try BackgroundRemover.removeBackground(from: image) }
+        }
     }
 }

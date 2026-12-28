@@ -93,26 +93,13 @@ enum OCR {
         try Task.checkCancellation()
         let job = OCRJob()
         return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                workerQueue.async {
-                    do {
-                        let result = try autoreleasepool {
-                            try process(url, output: output, progress: progress, job: job)
-                        }
-                        continuation.resume(returning: result)
-                    } catch {
-                        continuation.resume(throwing: error)
-                    }
-                }
+            try await VisionExecutor.run {
+                try process(url, output: output, progress: progress, job: job)
             }
         } onCancel: {
             job.cancel()
         }
     }
-
-    // Vision performs blocking work and may schedule its own Swift tasks.
-    // Keep it off Swift's cooperative executor, and limit concurrent model work.
-    private static let workerQueue = DispatchQueue(label: "OpenShelf.OCR", qos: .userInitiated)
 
     private static func process(
         _ url: URL,

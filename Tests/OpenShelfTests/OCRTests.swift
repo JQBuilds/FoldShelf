@@ -120,19 +120,23 @@ extension OCRTests {
         }
     }
 
-    @Test func retriesFailedAcceleratorRecognitionOnCPU() throws {
+    @Test func retriesFailedAcceleratorRecognitionOnCPU() async throws {
         enum SimulatedFailure: Error { case accelerator }
-        var attempts = 0
-        let lines = try OCR.recognize(Self.picture(of: "CPU OpenShelf"), languages: ["en-US"], perform: { handler, request in
-            attempts += 1
-            if attempts == 1 { throw SimulatedFailure.accelerator }
-            let stages = try request.supportedComputeStageDevices
-            #expect(stages.keys.contains { stage in
-                if case .cpu? = request.computeDevice(for: stage) { return true }
-                return false
+        let image = try Self.picture(of: "CPU OpenShelf")
+        let (attempts, lines) = try await VisionExecutor.run {
+            var attempts = 0
+            let lines = try OCR.recognize(image, languages: ["en-US"], perform: { handler, request in
+                attempts += 1
+                if attempts == 1 { throw SimulatedFailure.accelerator }
+                let stages = try request.supportedComputeStageDevices
+                #expect(stages.keys.contains { stage in
+                    if case .cpu? = request.computeDevice(for: stage) { return true }
+                    return false
+                })
+                try handler.perform([request])
             })
-            try handler.perform([request])
-        })
+            return (attempts, lines)
+        }
         #expect(attempts == 2)
         #expect(lines.map(\.text).joined(separator: " ").contains("OpenShelf"))
     }

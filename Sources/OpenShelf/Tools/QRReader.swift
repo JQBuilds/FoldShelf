@@ -7,7 +7,7 @@ enum QRReader {
     /// Decoded payloads from every image, in reading order, without duplicates.
     /// Returns an empty array when no code is found.
     static func read(_ urls: [URL]) async throws -> [String] {
-        try await Task.detached(priority: .userInitiated) {
+        try await VisionExecutor.run {
             var seen = Set<String>()
             var payloads: [String] = []
             for url in urls {
@@ -16,7 +16,7 @@ enum QRReader {
                 }
             }
             return payloads
-        }.value
+        }
     }
 
     static func payloads(in url: URL) throws -> [String] {

@@ -41,19 +41,19 @@ struct CropToSubjectTests {
         #expect([crop.minX, crop.minY, crop.width, crop.height].allSatisfy { $0 == $0.rounded() })
     }
 
-    @Test func visionFindsTheSubject() throws {
+    @Test func visionFindsTheSubject() async throws {
         let image = try picture(disc: CGRect(x: 560, y: 120, width: 160, height: 160))
-        let subject = try #require(try SmartCrop.subject(in: image))
+        let subject = try #require(try await VisionExecutor.run { try SmartCrop.subject(in: image) })
         #expect(subject.midX > 400)
-        let crop = try #require(SmartCrop.crop(of: image, ratio: 1))
+        let crop = try #require(await VisionExecutor.run { SmartCrop.crop(of: image, ratio: 1) })
         #expect(crop.width == crop.height && crop.midX > 400)
         #expect(crop.width < CGFloat(image.width))
     }
 
-    @Test func aPlainPictureHasNoSubject() throws {
+    @Test func aPlainPictureHasNoSubject() async throws {
         // Nothing stands out, so the crop stays as it was.
         let image = try picture()
-        #expect(SmartCrop.crop(of: image, ratio: nil) == nil)
+        #expect(await VisionExecutor.run { SmartCrop.crop(of: image, ratio: nil) } == nil)
     }
 
     @Test func saysWhichImagesHadNoSubject() {

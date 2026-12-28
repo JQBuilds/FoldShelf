@@ -226,16 +226,16 @@ struct CropEditor: View {
         let ratio = ratio.value
         isWorking = true
         subjectMessage = nil
-        Task.detached(priority: .userInitiated) {
-            let found = sources.map { SmartCrop.crop(of: $0, ratio: ratio) }
-            await MainActor.run {
-                isWorking = false
-                if targets.count > 1 { sameForAll = false }
-                for (target, rect) in zip(targets, found) {
-                    if let rect { crops[target] = rect }
-                }
-                subjectMessage = SmartCrop.missingMessage(missing: found.filter { $0 == nil }.count, of: found.count)
+        Task {
+            let found = await VisionExecutor.run {
+                sources.map { SmartCrop.crop(of: $0, ratio: ratio) }
             }
+            isWorking = false
+            if targets.count > 1 { sameForAll = false }
+            for (target, rect) in zip(targets, found) {
+                if let rect { crops[target] = rect }
+            }
+            subjectMessage = SmartCrop.missingMessage(missing: found.filter { $0 == nil }.count, of: found.count)
         }
     }
 

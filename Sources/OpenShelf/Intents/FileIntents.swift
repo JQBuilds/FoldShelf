@@ -224,8 +224,10 @@ struct RemoveBackgroundIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
         let outputs = try await IntentFiles.withURLs(files, tool: .removeBackground) { urls in
             try await IntentFiles.each(urls) { url in
-                let image = try EditableImage.load(url)
-                return [try BackgroundRemover.save(try BackgroundRemover.removeBackground(from: image.cgImage), of: image)]
+                try await VisionExecutor.run {
+                    let image = try EditableImage.load(url)
+                    return [try BackgroundRemover.save(try BackgroundRemover.removeBackground(from: image.cgImage), of: image)]
+                }
             }
         }
         return .result(value: IntentFiles.results(outputs))
