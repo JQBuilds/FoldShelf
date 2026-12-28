@@ -1,11 +1,11 @@
 import Foundation
 
 /// Centralizes app bundle identity, support storage paths, and dev-build switches
-/// so an independent test/dev app (`OpenShelf-Dev.app`) stays strictly isolated
-/// from `/Applications/OpenShelf.app` settings, shelves, caches, and updater.
+/// so FoldShelf (`dev.jqbuilds.FoldShelf`) and FoldShelf Dev (`dev.jqbuilds.FoldShelfDev`)
+/// stay cleanly isolated from upstream OpenShelf and from each other.
 enum AppEnvironment: Sendable {
-    static let officialBundleIdentifier = "app.openshelf.OpenShelf"
-    static let officialSupportFolderName = "OpenShelf"
+    static let officialBundleIdentifier = "dev.jqbuilds.FoldShelf"
+    static let officialSupportFolderName = "FoldShelf"
 
     /// Active bundle identifier for preferences, caches, and logging.
     /// Falls back to the official identifier inside test runners (`swift test`).
@@ -16,7 +16,7 @@ enum AppEnvironment: Sendable {
         )
     }
 
-    /// Folder name under `~/Library/Application Support` (e.g. `OpenShelf` or `OpenShelf-Dev`).
+    /// Folder name under `~/Library/Application Support` (e.g. `FoldShelf` or `FoldShelf-Dev`).
     static var supportFolderName: String {
         if let configured = Bundle.main.object(forInfoDictionaryKey: "OpenShelfSupportFolder") as? String,
            !configured.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -34,11 +34,11 @@ enum AppEnvironment: Sendable {
         )
     }
 
-    /// Display name of the running app bundle (`OpenShelf` or `OpenShelf Dev`).
+    /// Display name of the running app bundle (`FoldShelf` or `FoldShelf Dev`).
     static var displayName: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
             ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String)
-            ?? "OpenShelf"
+            ?? "FoldShelf"
     }
 
     /// Whether this instance is an isolated development/testing build.
@@ -46,7 +46,7 @@ enum AppEnvironment: Sendable {
         bundleIdentifier != officialBundleIdentifier
     }
 
-    /// Whether Sparkle automatic updates should start (disabled in dev builds).
+    /// Whether Sparkle automatic updates should start (enabled in FoldShelf release builds; disabled in dev builds).
     static var isAutoUpdateEnabled: Bool {
         if let disabled = Bundle.main.object(forInfoDictionaryKey: "OpenShelfDisableAutoUpdate") as? Bool, disabled {
             return false

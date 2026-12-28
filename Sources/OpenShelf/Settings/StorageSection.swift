@@ -18,21 +18,27 @@ struct StorageSection: View {
                     Button("Remove All…") { isConfirmingRemoveAll = true }
                 }
             } label: {
-                Text("All OpenShelf data")
+                Text(L10n.tr("All FoldShelf data", "全部 FoldShelf 数据"))
                 if let failure = storage.failure {
                     Text(failure)
                         .foregroundStyle(.red)
                 }
             }
-            .confirmationDialog("Remove all of OpenShelf’s data?", isPresented: $isConfirmingRemoveAll) {
-                Button("Move to Trash and Quit", role: .destructive) { storage.removeAll() }
+            .confirmationDialog(L10n.tr("Remove all of FoldShelf’s data?", "移除全部 FoldShelf 数据？"), isPresented: $isConfirmingRemoveAll) {
+                Button(L10n.tr("Move to Trash and Quit", "移至废纸篓并退出"), role: .destructive) { storage.removeAll() }
             } message: {
-                Text("The tools OpenShelf installed, speech models, practice files, files from Shortcuts, saved shelves, watched folders and caches go to the Trash, and its settings are reset. Then OpenShelf quits. Files you converted or edited stay where they are.")
+                Text(L10n.tr(
+                    "The tools FoldShelf installed, speech models, practice files, files from Shortcuts, saved shelves, watched folders and caches go to the Trash, and its settings are reset. Then FoldShelf quits. Files you converted or edited stay where they are.",
+                    "FoldShelf 安装的扩展工具、语音模型、练习文件、快捷指令保留文件、暂存栏记录、监控文件夹与缓存将被移至废纸篓并重置设置，随后退出应用。原文件不受影响。"
+                ))
             }
         } header: {
-            Text("Storage")
+            Text(L10n.tr("Storage", "存储空间"))
         } footer: {
-            Text("What OpenShelf keeps in ~/Library/Application Support/OpenShelf and its caches. Removing moves it to the Trash. To uninstall, choose Remove All, then drag OpenShelf from Applications to the Trash. With Homebrew, `brew uninstall --cask --zap openshelf` does both.")
+            Text(L10n.tr(
+                "What FoldShelf keeps in ~/Library/Application Support/\(AppEnvironment.supportFolderName) and its caches. Removing moves it to the Trash. To uninstall, choose Remove All, then drag FoldShelf from Applications to the Trash.",
+                "展示 FoldShelf 保存在 ~/Library/Application Support/\(AppEnvironment.supportFolderName) 与缓存中的数据。卸载时可先点「Remove All」，再将 FoldShelf 移至废纸篓。"
+            ))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

@@ -245,7 +245,7 @@ struct ToolDetectionTests {
     }
 
     @Test func managedToolsLiveInApplicationSupport() {
-        #expect(ManagedTools.directory.path.hasSuffix("Library/Application Support/OpenShelf/Tools"))
+        #expect(ManagedTools.directory.path.hasSuffix("Library/Application Support/FoldShelf/Tools"))
         #expect(ToolLocations.standard.commandDirectories.last == ManagedTools.directory)
         #expect(ToolLocations.standard.commandDirectories.first?.path == "/opt/homebrew/bin")
     }

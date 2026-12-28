@@ -1,12 +1,11 @@
 ---
 
-### Install
+### Install / 安装
 
-1. Download **OpenShelf-VERSION.dmg** below, open it and drag **OpenShelf** onto **Applications**.
-2. Open OpenShelf from Applications. It lives in the menu bar (the wheel icon).
-3. This release was built without OpenShelf's Developer ID, so unlike other releases from 1.10.0 on it isn't notarized by Apple. If a newer version is out, use that instead; otherwise macOS asks once on first launch:
-   - **macOS 15 and later:** click Done, open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
-   - **macOS 14:** right-click the app → **Open** → **Open**.
-   - Or run `xattr -dr com.apple.quarantine /Applications/OpenShelf.app`
+1. 下载下方 **FoldShelf-VERSION.dmg**，打开后将 **FoldShelf** 拖入 **Applications（应用程序）**。
+2. 首次打开提示（因使用 Ad-hoc 签名未经过 Apple 公证，仅需一次）：
+   - **macOS 15 及以上**：点击「完成」，前往 **系统设置 → 隐私与安全性**，滑到底部点击 **仍要打开**。
+   - **终端一键放行**：`xattr -dr com.apple.quarantine /Applications/FoldShelf.app`
+3. 后续更新无需重新手动下载：点击菜单栏 **FoldShelf 图标 → 检查更新…**（或等待后台自动检测），通过 Sparkle EdDSA 验签一键完成软件内更新。
 
-Requires macOS 14 Sonoma or later, on Apple silicon or Intel. See the [README](https://github.com/Manan-Santoki/OpenShelf#how-to-use) for how to use it.
+Requires macOS 14 Sonoma or later (Apple silicon & Intel). See [README](https://github.com/JQBuilds/FoldShelf#readme).

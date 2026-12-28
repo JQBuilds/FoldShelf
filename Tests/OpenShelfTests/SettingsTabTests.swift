@@ -36,9 +36,9 @@ struct SettingsTabTests {
 
     @MainActor
     @Test func aboutLinksToTheWebsiteSourceAndLicense() {
-        #expect(AboutPanel.website.absoluteString == "https://openshelf.space")
+        #expect(AboutPanel.website.absoluteString == "https://github.com/JQBuilds/FoldShelf")
         #expect(AboutPanel.source.host == "github.com")
-        #expect(AboutSettingsPane.license.absoluteString == "https://github.com/Manan-Santoki/OpenShelf/blob/main/LICENSE")
+        #expect(AboutSettingsPane.license.absoluteString == "https://github.com/JQBuilds/FoldShelf/blob/main/LICENSE")
     }
 
     /// Panes that never touch Sparkle or the login item measure to a

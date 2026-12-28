@@ -23,14 +23,14 @@ struct GeneralSettingsPane: View {
                 }
             } footer: {
                 Text(L10n.tr(
-                    "Menu bar icon hidden or out of sight, behind the notch or in the menu bar's overflow? Open OpenShelf again from Finder or Spotlight to come back here, or press the wheel shortcut twice with no files selected.",
-                    "如果菜单栏图标被隐藏或被刘海遮挡，可从 Finder 或 Spotlight 重新打开 OpenShelf，或在未选中文件时连按两次轮盘快捷键打开设置。"
+                    "Menu bar icon hidden or out of sight, behind the notch or in the menu bar's overflow? Open FoldShelf again from Finder or Spotlight to come back here, or press the wheel shortcut twice with no files selected.",
+                    "如果菜单栏图标被隐藏或被刘海遮挡，可从 Finder 或 Spotlight 重新打开 FoldShelf，或在未选中文件时连按两次轮盘快捷键打开设置。"
                 ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Section {
-                LabeledContent("Learn OpenShelf") {
+                LabeledContent(L10n.tr("Learn FoldShelf", "了解 FoldShelf")) {
                     HStack {
                         Button("Start Over") { TourWindowController.present(startingOver: true) }
                         Button("Take the Tour") { TourWindowController.present() }
@@ -184,7 +184,7 @@ struct ShelvesSettingsPane: View {
             Section {
                 Toggle(L10n.tr("Remove files from a shelf after dragging them out", "文件拖出暂存栏后自动移除"), isOn: $preferences.removeAfterDragOut)
                 Toggle(L10n.tr("Copy latest screenshot to clipboard", "截图后自动复制最新一张到剪贴板"), isOn: $preferences.copiesLatestScreenshot)
-                Toggle(L10n.tr("Restore shelves when OpenShelf opens", "启动时恢复上次打开的暂存栏"), isOn: $preferences.restoresShelves)
+                Toggle(L10n.tr("Restore shelves when FoldShelf opens", "启动时恢复上次打开的暂存栏"), isOn: $preferences.restoresShelves)
                 Toggle(L10n.tr("Hide docked shelves to the screen edge", "停靠边缘的暂存栏自动收起为标签"), isOn: $preferences.hidesDockedShelves)
                 Toggle(L10n.tr("Add conversion and tool results back to the shelf", "将 Convert / Tools 处理结果自动加回原暂存栏"), isOn: $preferences.addsConversionResultsToShelf)
             }
@@ -363,7 +363,7 @@ private struct WatchedFoldersSection: View {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
         panel.prompt = "Watch"
-        panel.message = "Choose folders whose new files OpenShelf puts on a shelf."
+        panel.message = L10n.tr("Choose folders whose new files FoldShelf puts on a shelf.", "选择自动监控新文件并放入暂存栏的文件夹。")
         guard panel.runModal() == .OK else { return }
         for url in panel.urls { watched.add(url) }
     }
@@ -480,7 +480,7 @@ struct AboutSettingsPane: View {
                         .resizable()
                         .frame(width: 96, height: 96)
                         .accessibilityHidden(true)
-                    Text("OpenShelf")
+                    Text(AppEnvironment.displayName)
                         .font(.title2.weight(.semibold))
                     if let version {
                         Text(version)
@@ -492,17 +492,20 @@ struct AboutSettingsPane: View {
                 .padding(.vertical, 8)
             }
             Section {
-                LabeledContent("Website") {
-                    Link("openshelf.space", destination: AboutPanel.website)
+                LabeledContent(L10n.tr("GitHub", "GitHub 仓库")) {
+                    Link("JQBuilds/FoldShelf", destination: AboutPanel.source)
                 }
-                LabeledContent("Source code") {
-                    Link("GitHub", destination: AboutPanel.source)
+                LabeledContent(L10n.tr("Upstream", "上游致谢")) {
+                    Link("OpenShelf (MIT)", destination: AboutPanel.upstream)
                 }
-                LabeledContent("License") {
+                LabeledContent(L10n.tr("License", "开源协议")) {
                     Link("MIT License", destination: Self.license)
                 }
             } footer: {
-                Text("OpenShelf is free and open source. Report a problem or suggest an idea on GitHub.")
+                Text(L10n.tr(
+                    "FoldShelf is free and open source (MIT), built on OpenShelf with chronological screenshot staging, quick capture, and in-app GitHub updates.",
+                    "FoldShelf 为开源软件（MIT），基于 OpenShelf 深度增强，提供严格时序截图暂存、高效唤出与 GitHub 应用内自动更新。"
+                ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

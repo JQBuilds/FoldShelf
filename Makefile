@@ -1,5 +1,5 @@
-APP_NAME   := OpenShelf
-DEV_APP_NAME := OpenShelf-Dev
+APP_NAME   := FoldShelf
+DEV_APP_NAME := FoldShelf-Dev
 ARCH       := $(shell uname -m)
 BUILD_DIR  := build
 APP_BUNDLE := $(BUILD_DIR)/$(APP_NAME).app
@@ -101,21 +101,29 @@ release: $(SPARKLE_FRAMEWORK)
 	ditto -c -k --sequesterRsrc --keepParent "$(APP_BUNDLE)" "$(RELEASE_ZIP)"
 	@echo "$(RELEASE_ZIP)"
 
-# Drag-to-Applications installer (needs `brew install create-dmg`). Run after `make release`.
+# Drag-to-Applications installer (uses `create-dmg` when installed, else `hdiutil`).
 dmg:
 	rm -f "$(RELEASE_DMG)"
-	create-dmg \
-		--volname "$(APP_NAME) $(VERSION)" \
-		--volicon Support/AppIcon.icns \
-		--background Support/dmg-background.tiff \
-		--window-size 600 428 \
-		--icon-size 112 \
-		--icon "$(APP_NAME).app" 150 190 \
-		--hide-extension "$(APP_NAME).app" \
-		--app-drop-link 450 190 \
-		--no-internet-enable \
-		$(DMG_FLAGS) \
-		"$(RELEASE_DMG)" "$(APP_BUNDLE)"
+	if command -v create-dmg >/dev/null 2>&1; then \
+		create-dmg \
+			--volname "$(APP_NAME) $(VERSION)" \
+			--volicon Support/AppIcon.icns \
+			--background Support/dmg-background.tiff \
+			--window-size 600 428 \
+			--icon-size 112 \
+			--icon "$(APP_NAME).app" 150 190 \
+			--hide-extension "$(APP_NAME).app" \
+			--app-drop-link 450 190 \
+			--no-internet-enable \
+			$(DMG_FLAGS) \
+			"$(RELEASE_DMG)" "$(APP_BUNDLE)"; \
+	else \
+		rm -rf "$(BUILD_DIR)/dmg-stage" && mkdir -p "$(BUILD_DIR)/dmg-stage"; \
+		ditto "$(APP_BUNDLE)" "$(BUILD_DIR)/dmg-stage/$(APP_NAME).app"; \
+		ln -s /Applications "$(BUILD_DIR)/dmg-stage/Applications"; \
+		hdiutil create -volname "$(APP_NAME) $(VERSION)" -srcfolder "$(BUILD_DIR)/dmg-stage" -ov -format UDZO "$(RELEASE_DMG)"; \
+		rm -rf "$(BUILD_DIR)/dmg-stage"; \
+	fi
 	@echo "$(RELEASE_DMG)"
 
 # Notarizes the release zip, staples the app and re-zips it, so the zip Sparkle

@@ -1,11 +1,9 @@
-<p align="center"><img src="Support/AppIcon.png" width="128" alt="OpenShelf icon"></p>
+<p align="center"><img src="Support/AppIcon.png" width="128" alt="FoldShelf icon"></p>
 
-# OpenShelf
+# FoldShelf
 
 <p align="center">
-  <a href="https://github.com/Manan-Santoki/OpenShelf/releases/latest"><img height="40" src="https://img.shields.io/github/v/release/Manan-Santoki/OpenShelf?style=for-the-badge&label=latest&color=3d7bfd&labelColor=131316&logo=github" alt="Latest release"></a>
-  &nbsp;
-  <a href="https://openshelf.space/download"><img height="40" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fopenshelf.space%2Fapi%2Fbadge%2Fdownloads&style=for-the-badge&labelColor=131316&logo=apple&logoColor=white" alt="Downloads"></a>
+  <a href="https://github.com/JQBuilds/FoldShelf/releases/latest"><img height="36" src="https://img.shields.io/github/v/release/JQBuilds/FoldShelf?style=for-the-badge&label=latest&color=3d7bfd&labelColor=131316&logo=github" alt="Latest release"></a>
 </p>
 
 <p align="center">
@@ -13,14 +11,65 @@
   &nbsp;
   <img height="24" src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
   &nbsp;
-  <a href="LICENSE"><img height="24" src="https://img.shields.io/github/license/Manan-Santoki/OpenShelf?style=flat-square&color=8250df" alt="MIT License"></a>
+  <a href="LICENSE"><img height="24" src="https://img.shields.io/github/license/JQBuilds/FoldShelf?style=flat-square&color=8250df" alt="MIT License"></a>
   &nbsp;
-  <a href="https://github.com/Manan-Santoki/OpenShelf/actions/workflows/ci.yml"><img height="24" src="https://img.shields.io/github/actions/workflow/status/Manan-Santoki/OpenShelf/ci.yml?branch=main&label=build&style=flat-square" alt="Build status"></a>
-  &nbsp;
-  <a href="https://github.com/Manan-Santoki/OpenShelf/stargazers"><img height="24" src="https://img.shields.io/github/stars/Manan-Santoki/OpenShelf?style=flat-square&color=e3b341&logo=github" alt="GitHub stars"></a>
+  <a href="https://github.com/JQBuilds/FoldShelf/actions/workflows/ci.yml"><img height="24" src="https://img.shields.io/github/actions/workflow/status/JQBuilds/FoldShelf/ci.yml?branch=main&label=build&style=flat-square" alt="Build status"></a>
 </p>
 
-An open-source macOS menu-bar utility for working with files mid-drag.
+**FoldShelf** is a small, restrained, native macOS menu-bar utility for
+chronological screenshot/multi-file staging and mid-drag file actions — built on
+[OpenShelf](https://github.com/Manan-Santoki/OpenShelf) (v1.11.0, MIT) with an
+independent bundle identifier (`dev.jqbuilds.FoldShelf`), a custom faceted
+geometric emblem, and GitHub-backed Sparkle in-app updates.
+
+### What's enhanced in FoldShelf
+
+- **Chronological Screenshot Staging (`S1 → S2 → … → Sn`):** Resolves credible
+  capture timestamps (EXIF `DateTimeOriginal` / `Digitized`, PNG/TIFF creation
+  time, APFS birth time, and EN/ZH screenshot filenames) with persisted
+  sequence numbers and deterministic stem-first tie-breaks. Grid, list,
+  collapsed stack preview, multi-select, and outbound drag payloads share one
+  strict order; original files are never modified.
+- **Fast Screenshot Capture & Latest-Image Clipboard:** Validated screenshots
+  appear in ~100 ms in an upper-right anchored shelf with larger collapsed
+  previews and optional automatic clipboard copy of only the latest screenshot.
+- **Safe Ordered Export (`01_…`):** Create temporary or folder-exported
+  zero-padded copies in exact shelf order for external uploaders that sort
+  alphabetically or reorder concurrent uploads — without renaming originals.
+- **Quick Capture Without Extra Permissions:** Optional shake-while-dragging
+  shelf trigger (configurable sensitivity + excluded apps), direct
+  drag-and-drop onto the menu-bar icon (`Option`-drop toggles recent/new shelf),
+  and optional global New Shelf shortcut.
+- **Multi-Shelf Organization & CN/EN Bilingual UI:** Custom titles, subtle
+  color tags, pinned shelves, recently closed shelf history & reopen, in-shelf
+  drag-to-reorder & `⌥↑/⌥↓` keyboard reorder, favorite Copy/Move folders, and
+  live Simplified Chinese / English switching.
+- **Full OpenShelf Toolset Preserved:** `⇧` Convert wheel, `⇧⌥` Tools wheel,
+  `⌃` Actions wheel, image/PDF/media editors, OCR, Quick Look, and Watched
+  Folders remain intact and local-first.
+
+### Install & In-App Updates
+
+1. Download **FoldShelf-x.y.z.dmg** from [GitHub Releases](https://github.com/JQBuilds/FoldShelf/releases/latest) and drag **FoldShelf.app** into **Applications**.
+2. On first launch (ad-hoc signed release), if macOS Gatekeeper prompts, open **System Settings → Privacy & Security → Open Anyway**, or run:
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/FoldShelf.app
+   ```
+3. **In-app updates:** Click the FoldShelf menu-bar icon → **Check for Updates…**
+   (or allow automatic daily checks). Every new version pushed to `main` via
+   `CHANGELOG.md` is built, Sparkle EdDSA-signed, and published automatically on
+   GitHub Releases + the `appcast` branch.
+
+### Releasing a new version
+
+1. Add a new `## [x.y.z] - YYYY-MM-DD` section at the top of `CHANGELOG.md`.
+2. Push to `main`. The GitHub Actions **Release** workflow automatically tests,
+   builds universal `FoldShelf.app` + `.dmg` + `.zip`, signs `appcast.xml` with
+   `SPARKLE_PRIVATE_KEY`, publishes the GitHub Release, and updates `appcast`.
+
+---
+
+### Upstream OpenShelf Features & Documentation (MIT)
 
 Start dragging any file and tap a key — a wheel appears under the pointer. Drop
 the file on a wedge and it's done, saved right next to the original.

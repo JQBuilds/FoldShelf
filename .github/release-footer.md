@@ -1,10 +1,9 @@
 ---
 
-### Install
+### Install / 安装
 
-- **Homebrew:** `brew install --cask manan-santoki/tap/openshelf`
-- **Or** download **OpenShelf-VERSION.dmg** below, open it and drag **OpenShelf** onto **Applications**.
+1. Download **FoldShelf-VERSION.dmg** below, open it and drag **FoldShelf** into **Applications**.
+2. Open **FoldShelf** from Applications. It lives in the menu bar and checks for updates automatically via Sparkle.
+3. Already installed? Click the menu-bar icon → **Check for Updates…** to update in-app.
 
-Open OpenShelf from Applications and click **Open** when macOS asks. It's signed and notarized by Apple, lives in the menu bar (the wheel icon) and updates itself. Already have OpenShelf? It offers this update by itself.
-
-Requires macOS 14 Sonoma or later, on Apple silicon or Intel. See the [README](https://github.com/Manan-Santoki/OpenShelf#how-to-use) for how to use it.
+Requires macOS 14 Sonoma or later (Apple silicon & Intel). See [README](https://github.com/JQBuilds/FoldShelf#readme).

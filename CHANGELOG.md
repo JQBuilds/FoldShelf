@@ -1,10 +1,51 @@
 # Changelog
 
-All notable changes to OpenShelf. The newest version at the top is released
-automatically: push it to `main` and the Release workflow builds the app,
-tags `v<version>` and publishes a GitHub release with that section as notes.
+All notable changes to **FoldShelf**. The newest version at the top is released
+automatically: add a new `## [x.y.z] - YYYY-MM-DD` section at the top and push
+to `main`; the GitHub Actions Release workflow builds the universal app,
+signs the Sparkle EdDSA update feed (`appcast` branch), and publishes a GitHub
+Release for one-click in-app updates.
 
 Format: one `## [x.y.z] - YYYY-MM-DD` heading per version, newest first.
+
+## [1.0.0] - 2026-12-28
+
+First public release of **FoldShelf** (built on OpenShelf v1.11.0, MIT), with
+independent bundle identity (`dev.jqbuilds.FoldShelf`), a custom faceted
+geometric emblem, chronological screenshot staging, quick capture, multi-shelf
+organization, and GitHub Sparkle in-app updates.
+
+### Highlights
+
+- **Chronological screenshot ordering (oldest capture first).** Resolves
+  credible capture timestamps (EXIF `DateTimeOriginal` / `Digitized` with
+  subseconds & timezone, PNG/TIFF creation time, APFS creation date, and EN/ZH
+  macOS screenshot filenames) with persisted monotonic sequence numbers and
+  natural stem-first tie-breaks. Grid, list, collapsed stack preview, selection,
+  and outbound `NSDraggingItem` / pasteboard order stay strictly consistent.
+- **Fast screenshot arrivals & latest-image clipboard.** Validated completed
+  screenshots arrive in ~100 ms with off-main-actor validation, optional
+  automatic copy of only the latest screenshot image (never overwriting newer
+  captures with late older ones), and default upper-right display anchoring
+  with larger collapsed previews.
+- **Safe ordered export (originals untouched).** Export zero-padded numbered
+  copies (`01_…`) to a temporary staging shelf or chosen folder for external
+  uploaders that sort alphabetically or reorder concurrent uploads.
+- **Quick capture triggers.** Optional shake-while-dragging shelf trigger with
+  configurable sensitivity and app exclusions, direct drag-and-drop onto the
+  menu-bar icon (hold `Option` to toggle recent/new shelf), plus an optional
+  global New Shelf shortcut — all preserving existing `Convert`, `Tools`, and
+  `Actions` wheels.
+- **Multi-shelf organization & bilingual UI.** Custom shelf titles, subtle
+  color tags, pinned shelves, recently closed shelf history & reopen, in-shelf
+  drag-to-reorder & `⌥↑/⌥↓` keyboard reordering, favorite Copy/Move destination
+  folders, and live Simplified Chinese / English switching.
+- **In-app updates via Sparkle.** Signed with FoldShelf's dedicated EdDSA key
+  and backed by GitHub Releases + the `appcast` branch feed.
+
+---
+
+### Upstream OpenShelf History (MIT)
 
 ## [1.11.0] - 2026-12-09
 

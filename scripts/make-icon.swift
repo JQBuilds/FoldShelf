@@ -1,83 +1,84 @@
-// Renders the app icon and writes Support/AppIcon.icns.
+// Renders the FoldShelf app icon and writes Support/AppIcon.png & Support/AppIcon.icns.
 // Usage: swift scripts/make-icon.swift  (run from the repository root)
 import AppKit
 import SwiftUI
 
-/// Same geometry as the wheel's wedges (Sources/OpenShelf/Wheel/WheelView.swift).
-/// Angles are in radians, clockwise from 12 o'clock.
-struct RoundedAnnularSector: Shape {
-    var startAngle: CGFloat
-    var endAngle: CGFloat
-    var innerRadius: CGFloat
-    var outerRadius: CGFloat
-    var gap: CGFloat
-    var cornerRadius: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let halfGap = gap / 2
-        let radius = min(cornerRadius, (outerRadius - innerRadius) / 2)
-        func point(_ distance: CGFloat, _ angle: CGFloat) -> CGPoint {
-            CGPoint(x: center.x + distance * sin(angle), y: center.y - distance * cos(angle))
-        }
-        func startSide(_ distance: CGFloat) -> CGFloat { startAngle + asin(min(halfGap / distance, 1)) }
-        func endSide(_ distance: CGFloat) -> CGFloat { endAngle - asin(min(halfGap / distance, 1)) }
-        func arcAngle(_ angle: CGFloat) -> Angle { .radians(Double(angle) - .pi / 2) }
-        let outerInset = min(radius / outerRadius, (endSide(outerRadius) - startSide(outerRadius)) / 2)
-        let innerInset = min(radius / innerRadius, (endSide(innerRadius) - startSide(innerRadius)) / 2)
-
-        var path = Path()
-        path.move(to: point(outerRadius - radius, startSide(outerRadius - radius)))
-        path.addQuadCurve(to: point(outerRadius, startSide(outerRadius) + outerInset), control: point(outerRadius, startSide(outerRadius)))
-        path.addArc(center: center, radius: outerRadius, startAngle: arcAngle(startSide(outerRadius) + outerInset), endAngle: arcAngle(endSide(outerRadius) - outerInset), clockwise: false)
-        path.addQuadCurve(to: point(outerRadius - radius, endSide(outerRadius - radius)), control: point(outerRadius, endSide(outerRadius)))
-        path.addLine(to: point(innerRadius + radius, endSide(innerRadius + radius)))
-        path.addQuadCurve(to: point(innerRadius, endSide(innerRadius) - innerInset), control: point(innerRadius, endSide(innerRadius)))
-        path.addArc(center: center, radius: innerRadius, startAngle: arcAngle(endSide(innerRadius) - innerInset), endAngle: arcAngle(startSide(innerRadius) + innerInset), clockwise: true)
-        path.addQuadCurve(to: point(innerRadius + radius, startSide(innerRadius + radius)), control: point(innerRadius, startSide(innerRadius)))
-        path.closeSubpath()
-        return path
-    }
-}
-
-/// Monoline: an outline wheel on black with one solid petal lit, as when a
-/// wedge is hovered.
-struct IconView: View {
-    private let segments = 6
-
+/// FoldShelf geometric emblem: a crisp isometric solid sheet floating above
+/// a faceted shelf cradle with a solid left wall and a hollow right frame.
+struct FoldShelfIconView: View {
     var body: some View {
         ZStack {
             // Body inset to Apple's icon grid: 824 pt on a 1024 pt canvas.
             RoundedRectangle(cornerRadius: 185, style: .continuous)
-                .fill(LinearGradient(colors: [Color(white: 0.125), Color(white: 0.02)], startPoint: .top, endPoint: .bottom))
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.135, green: 0.145, blue: 0.17),
+                            Color(red: 0.045, green: 0.05, blue: 0.068),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
                 .overlay {
                     RoundedRectangle(cornerRadius: 185, style: .continuous)
-                        .fill(LinearGradient(colors: [.white.opacity(0.06), .clear], startPoint: .top, endPoint: .center))
+                        .fill(LinearGradient(colors: [.white.opacity(0.065), .clear], startPoint: .top, endPoint: .center))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 185, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0.03)], startPoint: .top, endPoint: .bottom),
+                            lineWidth: 4
+                        )
                 }
                 .frame(width: 824, height: 824)
-                .shadow(color: .black.opacity(0.3), radius: 18, y: 10)
+                .shadow(color: .black.opacity(0.35), radius: 22, y: 12)
 
-            ForEach(0..<segments, id: \.self) { index in
-                let sweep = 2 * CGFloat.pi / CGFloat(segments)
-                let center = sweep * CGFloat(index)
-                let petal = RoundedAnnularSector(
-                    startAngle: center - sweep / 2,
-                    endAngle: center + sweep / 2,
-                    innerRadius: 130,
-                    outerRadius: 300,
-                    gap: 26,
-                    cornerRadius: 46
-                )
-                if index == 1 {
-                    petal.fill(.white)
-                } else {
-                    petal.stroke(.white.opacity(0.85), lineWidth: 10)
+            Canvas { context, size in
+                let s = min(size.width, size.height)
+                let ox = (size.width - s) / 2
+                let oy = (size.height - s) / 2
+                func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                    CGPoint(x: ox + x * s, y: oy + y * s)
                 }
-            }
 
-            Circle()
-                .stroke(.white.opacity(0.85), lineWidth: 10)
-                .frame(width: 200, height: 200)
+                let t: CGFloat = 0.062
+                let dy = t * 1.16
+
+                // Top solid isometric diamond sheet
+                var topSheet = Path()
+                topSheet.move(to: pt(0.50, 0.12))
+                topSheet.addLine(to: pt(0.87, 0.325))
+                topSheet.addLine(to: pt(0.50, 0.53))
+                topSheet.addLine(to: pt(0.13, 0.325))
+                topSheet.closeSubpath()
+                context.fill(topSheet, with: .color(.white))
+
+                // Lower left solid faceted wall
+                var leftWall = Path()
+                leftWall.move(to: pt(0.13, 0.47))
+                leftWall.addLine(to: pt(0.50, 0.675))
+                leftWall.addLine(to: pt(0.50, 0.88))
+                leftWall.addLine(to: pt(0.13, 0.675))
+                leftWall.closeSubpath()
+                context.fill(leftWall, with: .color(.white))
+
+                // Lower right crisp hollow faceted frame (even-odd cutout)
+                var rightWall = Path()
+                rightWall.move(to: pt(0.50, 0.675))
+                rightWall.addLine(to: pt(0.87, 0.47))
+                rightWall.addLine(to: pt(0.87, 0.675))
+                rightWall.addLine(to: pt(0.50, 0.88))
+                rightWall.closeSubpath()
+
+                rightWall.move(to: pt(0.50 + t * 0.85, 0.675 + dy * 0.42))
+                rightWall.addLine(to: pt(0.87 - t * 0.95, 0.47 + dy * 1.12))
+                rightWall.addLine(to: pt(0.87 - t * 0.95, 0.675 - dy * 0.46))
+                rightWall.addLine(to: pt(0.50 + t * 0.85, 0.88 - dy * 1.08))
+                rightWall.closeSubpath()
+                context.fill(rightWall, with: .color(.white), style: FillStyle(eoFill: true))
+            }
+            .frame(width: 560, height: 560)
         }
         .frame(width: 1024, height: 1024)
     }
@@ -85,7 +86,7 @@ struct IconView: View {
 
 @MainActor
 func render(size: Int) -> Data {
-    let renderer = ImageRenderer(content: IconView().scaleEffect(CGFloat(size) / 1024).frame(width: CGFloat(size), height: CGFloat(size)))
+    let renderer = ImageRenderer(content: FoldShelfIconView().scaleEffect(CGFloat(size) / 1024).frame(width: CGFloat(size), height: CGFloat(size)))
     renderer.scale = 1
     renderer.isOpaque = false
     guard let image = renderer.cgImage else { fatalError("render failed") }
@@ -109,7 +110,7 @@ func main() throws {
     iconutil.arguments = ["-c", "icns", iconset.path, "-o", "Support/AppIcon.icns"]
     try iconutil.run()
     iconutil.waitUntilExit()
-    print(iconutil.terminationStatus == 0 ? "Wrote Support/AppIcon.icns" : "iconutil failed")
+    print(iconutil.terminationStatus == 0 ? "Wrote Support/AppIcon.icns & Support/AppIcon.png" : "iconutil failed")
 }
 
 try MainActor.assumeIsolated { try main() }

@@ -306,7 +306,7 @@ final class DragMonitor {
         Self.log.debug("Drag without files: \(types, privacy: .public)")
     }
 
-    private static let log = Logger(subsystem: "app.openshelf.OpenShelf", category: "Drag")
+    private static let log = Logger(subsystem: AppEnvironment.bundleIdentifier, category: "Drag")
 
     private func resetDrag() {
         activeWheel = nil

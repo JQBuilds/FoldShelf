@@ -1,19 +1,18 @@
 import AppKit
 
 /// The standard About panel (icon, name, version, copyright) with links to
-/// the website and the source code. OpenShelf has no app menu, so the
-/// menu-bar menu opens it.
+/// FoldShelf's GitHub repository and upstream OpenShelf attribution (MIT).
 @MainActor
 enum AboutPanel {
-    static let website = URL(string: "https://openshelf.space")!
-    static let source = URL(string: "https://github.com/Manan-Santoki/OpenShelf")!
+    static let website = URL(string: "https://github.com/JQBuilds/FoldShelf")!
+    static let source = URL(string: "https://github.com/JQBuilds/FoldShelf")!
+    static let upstream = URL(string: "https://github.com/Manan-Santoki/OpenShelf")!
 
     static func show() {
         NSApp.activate()
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }
 
-    /// "openshelf.space · Source on GitHub", centred and clickable.
     static var credits: NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
@@ -26,9 +25,9 @@ enum AboutPanel {
             NSAttributedString(string: title, attributes: base.merging([.link: url]) { $1 })
         }
         let text = NSMutableAttributedString()
-        text.append(link("openshelf.space", website))
+        text.append(link("FoldShelf on GitHub", source))
         text.append(NSAttributedString(string: "  ·  ", attributes: base))
-        text.append(link("Source on GitHub", source))
+        text.append(link("Based on OpenShelf (MIT)", upstream))
         return text
     }
 }

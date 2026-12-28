@@ -5,23 +5,23 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>OpenShelf Dev</string>
+	<string>FoldShelf Dev</string>
 	<key>CFBundleExecutable</key>
-	<string>OpenShelf</string>
+	<string>FoldShelf</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.jqbuilds.OpenShelfDev</string>
+	<string>dev.jqbuilds.FoldShelfDev</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>OpenShelf Dev</string>
+	<string>FoldShelf Dev</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.11.0-dev</string>
+	<string>1.0.0-dev</string>
 	<key>CFBundleVersion</key>
-	<string>1.11.0-dev.3</string>
+	<string>1.0.0-dev.1</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
@@ -29,16 +29,16 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>OpenShelfSupportFolder</key>
-	<string>OpenShelf-Dev</string>
+	<string>FoldShelf-Dev</string>
 	<key>OpenShelfDisableAutoUpdate</key>
 	<true/>
 	<key>OpenShelfDisableFirstLaunchTour</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photos you drag out of Photos are handed to OpenShelf Dev by Photos itself. OpenShelf Dev only reads the photos you drag and never changes your library.</string>
+	<string>Photos you drag out of Photos are handed to FoldShelf Dev by Photos itself. FoldShelf Dev only reads the photos you drag and never changes your library.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>OpenShelf Dev asks Finder which files are selected, so the keyboard shortcut can open a wheel for them, and asks Pages, Numbers or Keynote to save a copy of a file when you convert to their format. It never changes your files.</string>
+	<string>FoldShelf Dev asks Finder which files are selected, so the keyboard shortcut can open a wheel for them, and asks Pages, Numbers or Keynote to save a copy of a file when you convert to their format. It never changes your files.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>MIT License (based on OpenShelf)</string>
+	<string>MIT License · FoldShelf (based on OpenShelf)</string>
 </dict>
 </plist>

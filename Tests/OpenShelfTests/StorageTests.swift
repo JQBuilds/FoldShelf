@@ -15,7 +15,7 @@ struct StorageTests {
     /// as on a Mac, with OpenShelf's LibreOffice in an Applications folder.
     private func makeLocations(in root: URL) -> StorageLocations {
         let library = root.appendingPathComponent("Library", isDirectory: true)
-        let support = library.appendingPathComponent("Application Support/OpenShelf", isDirectory: true)
+        let support = library.appendingPathComponent("Application Support/FoldShelf", isDirectory: true)
         return StorageLocations(
             support: support,
             library: library,
@@ -87,7 +87,7 @@ struct StorageTests {
     @Test func theStandardPathsAreTheOnesTheAppWrites() {
         let locations = StorageLocations.standard
         let library = fileManager.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-        #expect(locations.support.standardizedFileURL.path == library.appendingPathComponent("Application Support/OpenShelf").standardizedFileURL.path)
+        #expect(locations.support.standardizedFileURL.path == library.appendingPathComponent("Application Support/FoldShelf").standardizedFileURL.path)
         #expect(locations.install.tools.standardizedFileURL.path == ManagedTools.directory.standardizedFileURL.path)
         #expect(locations.install.applications.standardizedFileURL.path == InstallLocations.standard.applications.standardizedFileURL.path)
         #expect(locations.models.standardizedFileURL.path == ManagedTools.modelsDirectory.standardizedFileURL.path)
@@ -95,8 +95,8 @@ struct StorageTests {
         #expect(locations.fromShortcuts.standardizedFileURL.path == IntentFiles.keptFolder.standardizedFileURL.path)
         #expect(locations.shelves.standardizedFileURL.path == ShelfStore.defaultURL.standardizedFileURL.path)
         #expect(locations.watchedFolders.standardizedFileURL.path == WatchedFolderStore.defaultURL.standardizedFileURL.path)
-        #expect(locations.caches.path.hasSuffix("/Library/Caches/app.openshelf.OpenShelf"))
-        #expect(locations.preferences.path.hasSuffix("/Library/Preferences/app.openshelf.OpenShelf.plist"))
+        #expect(locations.caches.path.hasSuffix("/Library/Caches/dev.jqbuilds.FoldShelf"))
+        #expect(locations.preferences.path.hasSuffix("/Library/Preferences/dev.jqbuilds.FoldShelf.plist"))
     }
 
     /// The bundle identifier the paths use is the app's.
@@ -113,7 +113,7 @@ struct StorageTests {
     @Test func removeAllCoversTheCasksZapList() throws {
         let cask = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Casks/openshelf.rb")
+            .appendingPathComponent("Casks/foldshelf.rb")
         let text = try String(contentsOf: cask, encoding: .utf8)
         let zapped = text.split(separator: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -122,9 +122,9 @@ struct StorageTests {
         #expect(zapped.count >= 4)
         let home = URL(fileURLWithPath: "/Users/someone")
         let locations = StorageLocations(
-            support: home.appendingPathComponent("Library/Application Support/OpenShelf"),
+            support: home.appendingPathComponent("Library/Application Support/FoldShelf"),
             library: home.appendingPathComponent("Library"),
-            install: InstallLocations(tools: home.appendingPathComponent("Library/Application Support/OpenShelf/Tools"), applications: home.appendingPathComponent("Applications"))
+            install: InstallLocations(tools: home.appendingPathComponent("Library/Application Support/FoldShelf/Tools"), applications: home.appendingPathComponent("Applications"))
         )
         let covered = Set((locations.removedWithAllData + [locations.preferences]).map { "~" + $0.path.dropFirst(home.path.count) })
         #expect(Set(zapped) == covered)
