@@ -18,6 +18,7 @@ final class ShelfManager {
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private let storeURL: URL
     @ObservationIgnored private let recentlyClosedURL: URL
+    @ObservationIgnored private let isScreenshotFolder: (WatchedFolder.ID) -> Bool
     @ObservationIgnored private var isSaving = true
     /// The shelf each watched folder's new files go on, while it's open.
     @ObservationIgnored private var watchedFolderShelves: [WatchedFolder.ID: Shelf.ID] = [:]
@@ -26,10 +27,17 @@ final class ShelfManager {
     /// with their files and places, until Show Shelves; a relaunch shows them.
     private(set) var areHidden = false
 
-    init(storeURL: URL = ShelfStore.defaultURL, recentlyClosedURL: URL? = nil) {
+    init(
+        storeURL: URL = ShelfStore.defaultURL,
+        recentlyClosedURL: URL? = nil,
+        isScreenshotFolder: ((WatchedFolder.ID) -> Bool)? = nil
+    ) {
         self.storeURL = storeURL
         self.recentlyClosedURL = recentlyClosedURL
             ?? storeURL.deletingLastPathComponent().appendingPathComponent("recently-closed-shelves.json")
+        self.isScreenshotFolder = isScreenshotFolder ?? { id in
+            WatchedFolders.shared.folders.contains { $0.id == id && $0.isScreenshots }
+        }
         self.recentlyClosed = ShelfStore.loadRecentlyClosed(from: self.recentlyClosedURL)
     }
 
@@ -275,9 +283,7 @@ final class ShelfManager {
         }
         // Existing screenshot shelves from older builds migrate once. A user-moved
         // shelf persists false and returns to that manual position on later launches.
-        let wasScreenshotFolder = snapshot.watchedFolderID.map { id in
-            WatchedFolders.shared.folders.contains { $0.id == id && $0.isScreenshots }
-        } ?? false
+        let wasScreenshotFolder = snapshot.watchedFolderID.map(isScreenshotFolder) ?? false
         let anchor = snapshot.screenshotTopRight ?? wasScreenshotFolder
         open(ShelfWindowController(shelf: shelf, near: NSEvent.mouseLocation, restoringFrame: snapshot.frame, screenshotTopRight: anchor))
         return shelf

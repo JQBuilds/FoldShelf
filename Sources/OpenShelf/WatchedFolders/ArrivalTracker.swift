@@ -44,6 +44,9 @@ struct ArrivalTracker {
         var creationDate: Date? = nil
         /// Filesystem modification timestamp, if known.
         var modificationDate: Date? = nil
+        /// Pre-computed off the main thread during folder scanning: true when a
+        /// screenshot file already has a complete image terminator & valid headers.
+        var isCompleteScreenshot = false
     }
 
     private struct Candidate {

@@ -90,12 +90,13 @@ final class FolderMonitor {
         guard scanTask == nil else { return }
         needsRescan = false
         let directory = url
+        let checkScreenshots = isScreenshots
         scanTask = Task { [weak self] in
             if delay > .zero {
                 try? await Task.sleep(for: delay)
             }
             guard !Task.isCancelled else { return }
-            let entries = await Task.detached { FolderMonitor.scan(directory) }.value
+            let entries = await Task.detached { FolderMonitor.scan(directory, checkScreenshots: checkScreenshots) }.value
             guard let self, !Task.isCancelled else { return }
             self.scanTask = nil
             self.apply(entries)
@@ -114,7 +115,7 @@ final class FolderMonitor {
             return
         }
         let ready = tracker.observe(entries, now: .now) { entry in
-            isScreenshots && ScreenshotClipboard.isCompleteScreenshot(at: url.appendingPathComponent(entry.name))
+            isScreenshots && entry.isCompleteScreenshot
         }
         self.tracker = tracker
         if !ready.isEmpty {
@@ -131,24 +132,30 @@ final class FolderMonitor {
 
     /// The folder's top-level entries, or nil when it can't be read.
     /// Ignored names aren't looked at any further.
-    nonisolated static func scan(_ directory: URL) -> [ArrivalTracker.Entry]? {
+    nonisolated static func scan(_ directory: URL, checkScreenshots: Bool = false) -> [ArrivalTracker.Entry]? {
         let fileManager = FileManager.default
         guard let names = try? fileManager.contentsOfDirectory(atPath: directory.path) else { return nil }
         return names.compactMap { name in
-            guard !ArrivalFilter.isIgnored(name),
-                  let attributes = try? fileManager.attributesOfItem(atPath: directory.appendingPathComponent(name).path)
+            guard !ArrivalFilter.isIgnored(name) else { return nil }
+            let itemURL = directory.appendingPathComponent(name)
+            guard let attributes = try? fileManager.attributesOfItem(atPath: itemURL.path)
             else { return nil }
             let created = attributes[.creationDate] as? Date
             let modified = attributes[.modificationDate] as? Date
             let isBusy = created == busyCreationDate
+            let isRegularFile = attributes[.type] as? FileAttributeType == .typeRegular
+            let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+            let isComplete = checkScreenshots && isRegularFile && !isBusy && size > 0
+                && ScreenshotClipboard.isCompleteScreenshot(at: itemURL)
             return ArrivalTracker.Entry(
                 name: name,
                 fileNumber: (attributes[.systemFileNumber] as? NSNumber)?.uint64Value,
-                size: (attributes[.size] as? NSNumber)?.int64Value ?? 0,
-                isRegularFile: attributes[.type] as? FileAttributeType == .typeRegular,
+                size: size,
+                isRegularFile: isRegularFile,
                 isBusy: isBusy,
                 creationDate: isBusy ? nil : CaptureTimestampResolver.validFileDate(created),
-                modificationDate: CaptureTimestampResolver.validFileDate(modified)
+                modificationDate: CaptureTimestampResolver.validFileDate(modified),
+                isCompleteScreenshot: isComplete
             )
         }
     }

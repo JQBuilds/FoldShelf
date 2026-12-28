@@ -32,6 +32,8 @@ final class Shelf: Identifiable {
     var isExpanded = false
     var viewMode = ShelfViewMode.grid
     var dockedEdge: ShelfEdge?
+    /// True while this shelf is anchored to the display's upper-right corner (not edge-docked).
+    var anchorsTopRight = false
     /// Explicit sort mode (default: chronological capture time, oldest first).
     private(set) var sortMode: ShelfSortMode = .captureTime
     /// Explicit sort direction (default: ascending / oldest first).

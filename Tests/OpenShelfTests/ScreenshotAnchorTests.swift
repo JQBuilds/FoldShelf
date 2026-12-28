@@ -37,16 +37,25 @@ struct ScreenshotAnchorTests {
         #expect(controller.snapshot?.screenshotTopRight == true)
         #expect(manager.addArrivals([b], fromWatchedFolder: id, folderName: "Screenshots", isScreenshots: true) === shelf)
         shelf.isExpanded = true
-        try await Task.sleep(for: .milliseconds(750))
+        // Wait for the expanded layout frame to settle even under heavy parallel test load.
+        for _ in 0..<60 {
+            if let current = controller.frameShown, abs(current.width - ShelfLayout.expandedWidth) < 2 {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
         let expanded = try #require(controller.frameShown)
+        #expect(abs(expanded.width - ShelfLayout.expandedWidth) < 2)
         #expect(abs(expanded.maxX - first.maxX) < 2)
         #expect(abs(expanded.maxY - first.maxY) < 2)
         #expect(shelf.dockedEdge == nil)
+        #expect(shelf.anchorsTopRight == true)
         let moved = CGPoint(x: visible.midX - expanded.width / 2, y: visible.midY - expanded.height / 2)
         panel.setFrameOrigin(moved)
         controller.windowDidMove(Notification(name: NSWindow.didMoveNotification, object: panel))
-        try await Task.sleep(for: .milliseconds(450))
+        try await Task.sleep(for: .milliseconds(250))
         #expect(controller.snapshot?.screenshotTopRight == false)
+        #expect(shelf.anchorsTopRight == false)
         #expect(abs((controller.frameShown?.minX ?? 0) - moved.x) < 2)
     }
 }

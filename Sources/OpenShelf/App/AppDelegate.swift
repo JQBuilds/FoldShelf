@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WatchedFolders.shared.onArrival = { [weak self] urls, folder in
             guard let self else { return }
             if folder.isScreenshots && Preferences.shared.copiesLatestScreenshot {
-                self.screenshotClipboard.copyLatest(from: urls)
+                self.screenshotClipboard.copyLatestInBackground(from: urls)
             }
             let shelf = self.shelves.addArrivals(urls, fromWatchedFolder: folder.id, folderName: folder.name, isScreenshots: folder.isScreenshots)
             folder.action.run(on: urls, sourceShelfID: shelf.id)

@@ -4,6 +4,7 @@ import SwiftUI
 struct ShelfView: View {
     let shelf: Shelf
     let close: () -> Void
+    var onBeginManualMove: () -> Void = {}
     @State private var isShown = false
     @Bindable private var preferences = Preferences.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,7 +24,7 @@ struct ShelfView: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            ShelfHeader(shelf: shelf, close: close)
+            ShelfHeader(shelf: shelf, close: close, onBeginManualMove: onBeginManualMove)
             if shelf.isExpanded && !shelf.items.isEmpty {
                 ShelfSortBar(shelf: shelf)
             }
@@ -64,12 +65,12 @@ struct ShelfView: View {
     }
 
     /// Pinned to the side the window doesn't move: the top, and the docked
-    /// edge (or the middle when undocked, as it grows from its centre).
+    /// edge (or trailing when upper-right anchored, or middle when free-floating).
     private var bodyAlignment: Alignment {
         switch shelf.dockedEdge {
         case .left: .topLeading
         case .right: .topTrailing
-        case nil: .top
+        case nil: shelf.anchorsTopRight ? .topTrailing : .top
         }
     }
 }
@@ -77,6 +78,7 @@ struct ShelfView: View {
 private struct ShelfHeader: View {
     let shelf: Shelf
     let close: () -> Void
+    var onBeginManualMove: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 4) {
@@ -130,7 +132,7 @@ private struct ShelfHeader: View {
         }
         .padding(.horizontal, 8)
         .frame(height: ShelfLayout.headerHeight)
-        .background(WindowDragArea())
+        .background(WindowDragArea(onDragBegin: onBeginManualMove))
     }
 
     private var headerTitle: String {

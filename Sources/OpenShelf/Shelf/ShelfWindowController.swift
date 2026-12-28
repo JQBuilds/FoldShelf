@@ -16,7 +16,11 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
 
     private let docking = EdgeDocking()
     private var isApplyingFrame = false
-    private var screenshotTopRight: Bool
+    private var frameAnimationGeneration = 0
+    private var applyingTargetFrame: CGRect?
+    private var screenshotTopRight: Bool {
+        didSet { shelf.anchorsTopRight = screenshotTopRight }
+    }
     private var settleTask: Task<Void, Never>?
     private var isClosing = false
     private var typeSelect = TypeSelect()
@@ -74,13 +78,18 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
     init(shelf: Shelf, near location: NSPoint, restoringFrame: CGRect? = nil, screenshotTopRight: Bool = false) {
         self.shelf = shelf
         self.screenshotTopRight = screenshotTopRight
+        shelf.anchorsTopRight = screenshotTopRight
         let panel = ShelfPanel(size: Self.size(for: shelf))
         super.init(window: panel)
 
         panel.delegate = self
         panel.keyDownHandler = { [weak self] event in self?.handleKeyDown(event) ?? false }
         panel.contentView = hostingContainer(
-            for: ShelfView(shelf: shelf, close: { [weak self] in self?.dismiss() }),
+            for: ShelfView(
+                shelf: shelf,
+                close: { [weak self] in self?.dismiss() },
+                onBeginManualMove: { [weak self] in self?.beginManualMove() }
+            ),
             size: panel.frame.size,
             in: ShelfDropView(shelf: shelf)
         )
@@ -272,9 +281,25 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
         setFrame(settled, animated: true)
     }
 
+    private func beginManualMove() {
+        frameAnimationGeneration += 1
+        isApplyingFrame = false
+        applyingTargetFrame = nil
+        if screenshotTopRight {
+            screenshotTopRight = false
+        }
+        if let panel {
+            // Stop any in-flight animator so the dragged window never snaps back.
+            panel.setFrame(panel.frame, display: false, animate: false)
+        }
+    }
+
     private func setFrame(_ frame: NSRect, animated: Bool) {
         guard let panel else { return }
+        frameAnimationGeneration += 1
+        let generation = frameAnimationGeneration
         isApplyingFrame = true
+        applyingTargetFrame = frame
         if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = Motion.resizeDuration
@@ -282,21 +307,34 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
                 panel.animator().setFrame(frame, display: true)
             } completionHandler: { [weak self] in
                 MainActor.assumeIsolated {
-                    self?.isApplyingFrame = false
-                    self?.panel?.invalidateShadow()
+                    guard let self, self.frameAnimationGeneration == generation else { return }
+                    self.isApplyingFrame = false
+                    self.applyingTargetFrame = nil
+                    self.panel?.invalidateShadow()
                 }
             }
         } else {
             panel.setFrame(frame, display: true)
             panel.invalidateShadow()
             isApplyingFrame = false
+            applyingTargetFrame = nil
         }
     }
 
     // MARK: NSWindowDelegate
 
     func windowDidMove(_ notification: Notification) {
-        guard !isApplyingFrame else { return }
+        if isApplyingFrame {
+            // If an explicit external move (e.g. during an animated resize) places the
+            // window far from the target frame, treat it as a real user move instead of ignoring it.
+            guard let panel, let target = applyingTargetFrame,
+                  abs(panel.frame.minX - target.minX) > 2 || abs(panel.frame.minY - target.minY) > 2
+            else { return }
+            frameAnimationGeneration += 1
+            isApplyingFrame = false
+            applyingTargetFrame = nil
+            panel.setFrame(panel.frame, display: false, animate: false)
+        }
         if screenshotTopRight, let panel, let visible = (panel.screen ?? NSScreen.main)?.visibleFrame {
             let anchored = ShelfLayout.screenshotFrame(size: panel.frame.size, in: visible)
             // Ignore delayed move notifications for our own frame changes.
