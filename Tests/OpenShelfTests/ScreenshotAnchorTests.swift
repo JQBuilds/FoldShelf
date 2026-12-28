@@ -29,7 +29,7 @@ struct ScreenshotAnchorTests {
         let shelf = manager.addArrivals([a], fromWatchedFolder: id, folderName: "Screenshots", isScreenshots: true)
         let controller = try #require(NSApp.windows.compactMap { $0.windowController as? ShelfWindowController }.first { $0.shelf === shelf })
         let panel = try #require(controller.window)
-        let visible = try #require(panel.screen?.visibleFrame)
+        let visible = try #require(panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame)
         let first = try #require(controller.frameShown)
         #expect(abs(first.maxX - (visible.maxX - 12)) < 2)
         #expect(abs(first.maxY - (visible.maxY - 12)) < 2)
@@ -37,9 +37,11 @@ struct ScreenshotAnchorTests {
         #expect(controller.snapshot?.screenshotTopRight == true)
         #expect(manager.addArrivals([b], fromWatchedFolder: id, folderName: "Screenshots", isScreenshots: true) === shelf)
         shelf.isExpanded = true
-        // Wait for the expanded layout frame to settle even under heavy parallel test load.
-        for _ in 0..<60 {
-            if let current = controller.frameShown, abs(current.width - ShelfLayout.expandedWidth) < 2 {
+        // Wait for the expanded layout animation to finish completely even under heavy parallel test load.
+        for _ in 0..<80 {
+            if !controller.isAnimatingFrame,
+               let current = controller.frameShown,
+               abs(current.width - ShelfLayout.expandedWidth) < 2 {
                 break
             }
             try await Task.sleep(for: .milliseconds(50))

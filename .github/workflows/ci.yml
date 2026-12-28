@@ -28,4 +28,5 @@ jobs:
         run: make app
 
       - name: Test
+        timeout-minutes: 10
         run: swift test

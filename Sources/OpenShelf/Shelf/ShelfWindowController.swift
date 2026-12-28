@@ -17,7 +17,6 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
     private let docking = EdgeDocking()
     private var isApplyingFrame = false
     private var frameAnimationGeneration = 0
-    private var applyingTargetFrame: CGRect?
     private var screenshotTopRight: Bool {
         didSet { shelf.anchorsTopRight = screenshotTopRight }
     }
@@ -170,6 +169,9 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
     /// The on-screen frame, even while tucked or hidden, for tests.
     var frameShown: CGRect? { shownFrame ?? panel?.frame }
 
+    /// Whether a programmatic resize/reposition animation is currently in flight, for tests.
+    var isAnimatingFrame: Bool { isApplyingFrame }
+
     /// The visible frame of the display a frame is on. A tucked shelf's own
     /// panel sits just past the edge, so its `screen` can't be relied on.
     private func visibleFrame(around frame: CGRect) -> CGRect {
@@ -284,7 +286,6 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
     private func beginManualMove() {
         frameAnimationGeneration += 1
         isApplyingFrame = false
-        applyingTargetFrame = nil
         if screenshotTopRight {
             screenshotTopRight = false
         }
@@ -299,7 +300,6 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
         frameAnimationGeneration += 1
         let generation = frameAnimationGeneration
         isApplyingFrame = true
-        applyingTargetFrame = frame
         if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = Motion.resizeDuration
@@ -309,7 +309,6 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
                 MainActor.assumeIsolated {
                     guard let self, self.frameAnimationGeneration == generation else { return }
                     self.isApplyingFrame = false
-                    self.applyingTargetFrame = nil
                     self.panel?.invalidateShadow()
                 }
             }
@@ -317,24 +316,13 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate {
             panel.setFrame(frame, display: true)
             panel.invalidateShadow()
             isApplyingFrame = false
-            applyingTargetFrame = nil
         }
     }
 
     // MARK: NSWindowDelegate
 
     func windowDidMove(_ notification: Notification) {
-        if isApplyingFrame {
-            // If an explicit external move (e.g. during an animated resize) places the
-            // window far from the target frame, treat it as a real user move instead of ignoring it.
-            guard let panel, let target = applyingTargetFrame,
-                  abs(panel.frame.minX - target.minX) > 2 || abs(panel.frame.minY - target.minY) > 2
-            else { return }
-            frameAnimationGeneration += 1
-            isApplyingFrame = false
-            applyingTargetFrame = nil
-            panel.setFrame(panel.frame, display: false, animate: false)
-        }
+        guard !isApplyingFrame else { return }
         if screenshotTopRight, let panel, let visible = (panel.screen ?? NSScreen.main)?.visibleFrame {
             let anchored = ShelfLayout.screenshotFrame(size: panel.frame.size, in: visible)
             // Ignore delayed move notifications for our own frame changes.

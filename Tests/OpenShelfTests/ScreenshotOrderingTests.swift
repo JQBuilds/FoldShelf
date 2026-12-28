@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import CryptoKit
 import Foundation
 import ImageIO
@@ -7,7 +8,8 @@ import UniformTypeIdentifiers
 @testable import OpenShelf
 
 /// Generates visibly numbered synthetic PNG screenshots with optional EXIF capture metadata
-/// and controlled filesystem timestamps, used to test P0 ordering end to end.
+/// and controlled filesystem timestamps, using thread-safe CoreGraphics + CoreText (no AppKit
+/// calls off MainActor), used to test P0 ordering end to end.
 private enum SyntheticScreenshots {
     static func makeNumberedPNG(
         number: Int,
@@ -26,29 +28,32 @@ private enum SyntheticScreenshots {
         ) else {
             throw NSError(domain: "SyntheticScreenshots", code: 1)
         }
-        // Distinct pastel tint per index plus bold visible number.
-        let hue = CGFloat((number - 1) % 10) / 10.0
-        let bg = NSColor(calibratedHue: hue, saturation: 0.25, brightness: 0.96, alpha: 1).cgColor
-        ctx.setFillColor(bg)
+        // Distinct pastel tint per index using pure CoreGraphics (100% thread-safe).
+        let palette: [(CGFloat, CGFloat, CGFloat)] = [
+            (0.96, 0.78, 0.78), (0.96, 0.87, 0.74), (0.94, 0.95, 0.74), (0.80, 0.95, 0.76), (0.75, 0.94, 0.86),
+            (0.76, 0.93, 0.96), (0.78, 0.85, 0.96), (0.86, 0.80, 0.96), (0.95, 0.79, 0.93), (0.96, 0.78, 0.85),
+        ]
+        let c = palette[(number - 1) % palette.count]
+        ctx.setFillColor(CGColor(colorSpace: colorSpace, components: [c.0, c.1, c.2, 1.0])!)
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        ctx.setStrokeColor(CGColor(gray: 0.2, alpha: 0.4))
+        ctx.setStrokeColor(CGColor(colorSpace: colorSpace, components: [0.2, 0.2, 0.2, 0.4])!)
         ctx.setLineWidth(2)
         ctx.stroke(CGRect(x: 4, y: 4, width: width - 8, height: height - 8))
 
         let label = String(format: "%02d", number)
-        let nsCtx = NSGraphicsContext(cgContext: ctx, flipped: false)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = nsCtx
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 44, weight: .bold),
-            .foregroundColor: NSColor.black,
+        let font = CTFontCreateWithName("HelveticaNeue-Bold" as CFString, 44, nil)
+        let attrs: [CFString: Any] = [
+            kCTFontAttributeName: font,
+            kCTForegroundColorAttributeName: CGColor(colorSpace: colorSpace, components: [0.1, 0.1, 0.1, 1.0])!,
         ]
-        let size = (label as NSString).size(withAttributes: attrs)
-        (label as NSString).draw(
-            at: NSPoint(x: (CGFloat(width) - size.width) / 2, y: (CGFloat(height) - size.height) / 2),
-            withAttributes: attrs
+        let attrStr = CFAttributedStringCreate(nil, label as CFString, attrs as CFDictionary)!
+        let line = CTLineCreateWithAttributedString(attrStr)
+        let bounds = CTLineGetBoundsWithOptions(line, [])
+        ctx.textPosition = CGPoint(
+            x: (CGFloat(width) - bounds.width) / 2 - bounds.origin.x,
+            y: (CGFloat(height) - bounds.height) / 2 - bounds.origin.y
         )
-        NSGraphicsContext.restoreGraphicsState()
+        CTLineDraw(line, ctx)
 
         guard let cgImage = ctx.makeImage(),
               let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)

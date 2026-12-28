@@ -59,6 +59,7 @@ jobs:
 
       - name: Test
         if: steps.version.outputs.exists == 'false'
+        timeout-minutes: 10
         run: swift test
 
       # Optional Developer ID signing and notarization. Without these secrets,
