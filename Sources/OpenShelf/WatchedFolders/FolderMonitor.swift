@@ -21,6 +21,8 @@ final class FolderMonitor {
     var onArrival: (([URL]) -> Void)?
     /// The folder was deleted, moved away or its disk ejected; watching stopped.
     var onUnavailable: (() -> Void)?
+    /// True once the initial baseline listing has completed so subsequent files count as new arrivals.
+    var isReady: Bool { tracker != nil }
 
     private let isScreenshots: Bool
     private var source: (any DispatchSourceFileSystemObject)?

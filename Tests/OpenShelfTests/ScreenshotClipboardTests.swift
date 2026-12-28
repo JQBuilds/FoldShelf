@@ -71,7 +71,14 @@ struct ScreenshotClipboardTests {
         monitor.onArrival = { urls in received += urls; arrival = .now }
         #expect(monitor.start())
         defer { monitor.stop() }
-        try await Task.sleep(for: .milliseconds(350))
+        // Wait until FolderMonitor's initial baseline listing has finished;
+        // writing earlier under heavy parallel test load would make the new
+        // screenshot look pre-existing.
+        let readyDeadline = ContinuousClock.now + .seconds(15)
+        while !monitor.isReady && ContinuousClock.now < readyDeadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(monitor.isReady)
         _ = try png(url, color: .purple)
         let start = ContinuousClock.now
         let deadline = start + .seconds(15)
